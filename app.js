@@ -1,9 +1,9 @@
 "use strict";
 const $ = s => document.querySelector(s);
-const ZONE = { gift: "gift", ball: "ornament", bell: "ornament", bulb: "light", star: "light" };
-const LABEL = { gift: "선물상자", ball: "유리구슬", bell: "종", bulb: "전구", star: "별" };
-const HEIGHT = { gift: 8.8, ball: 6, bell: 6, bulb: 6.4, star: 5.8 }; // 배경 세로 길이의 몇 %
-const GLOW = { bulb: ["#ffb02e", "#ff4038", "#3fe07a"], star: ["#ffc23d", "#a9ccff", "#ff6a86"], gift: ["#ffb84d", "#ffb84d", "#ffb84d"], ball: ["#ffb84d", "#ffb84d", "#ffb84d"], bell: ["#ffd98a", "#e8ecff", "#ffc7b0"] };
+const ZONE = { gift: "gift", ball: "ornament", bulb: "light", star: "light" };
+const LABEL = { gift: "선물상자", ball: "유리구슬", bulb: "전구", star: "별" };
+const HEIGHT = { gift: 8.8, ball: 6, bulb: 6.4, star: 5.8 }; // 배경 세로 길이의 몇 %
+const GLOW = { bulb: ["#ffb02e", "#ff4038", "#3fe07a"], star: ["#ffc23d", "#a9ccff", "#ff6a86"], gift: ["#ffb84d", "#ffb84d", "#ffb84d"], ball: ["#ffb84d", "#ffb84d", "#ffb84d"] };
 const PAPER = ["#fff1b8", "#ffd9d2", "#d8efd0", "#d3e6fb", "#fff8ea"];
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isPC = () => document.documentElement.dataset.view === "pc";
@@ -40,7 +40,7 @@ function makeFx(canvas, flakes) {
   }
   const wake = () => { if (!on) { on = true; requestAnimationFrame(t => { last = t; frame(t); }); } };
   const add = b => { if (bits.length < 1400) bits.push({ drag: .97, g: .05, tail: 2, size: 2, vx: 0, vy: 0, ...b, max: b.life }); wake(); };
-  const burst = (x, y, colors, n, speed, opt) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = speed * (.25 + .75 * Math.sqrt(Math.random())); add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: colors[i % colors.length], life: 40 + Math.random() * 45, size: 1.5 + Math.random() * 2, ...opt }); } };
+  const burst = (x, y, colors, n, speed, opt) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = speed * (.25 + .75 * Math.sqrt(Math.random())); add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (opt?.up || 0) * (.6 + Math.random()), color: colors[i % colors.length], life: 40 + Math.random() * 45, size: 1.5 + Math.random() * 2, ...opt }); } };
   if (flakes && !CALM) wake();
   return { add, burst, size, clear: () => { bits.length = 0; }, w: () => W, h: () => H };
 }
@@ -180,6 +180,7 @@ form.onsubmit = async e => {
 };
 
 /* ---------- 편지 열기: 요소마다 다른 연출 ---------- */
+const [rollImg, ribbonImg, foldImg] = ["roll", "ribbon", "fold"].map(n => Object.assign(new Image(), { src: `img/${n}.webp` }));
 let run = 0, skip = false, openId = null, openEl = null;
 const anims = new Set(), waits = new Set();
 const OUT = "cubic-bezier(.2,.8,.25,1)", IO = "cubic-bezier(.5,0,.2,1)";
@@ -187,65 +188,93 @@ const move = (el, kf, duration, opt) => { const a = el.animate(kf, { duration, e
 const wait = ms => skip ? Promise.resolve() : new Promise(r => { const w = () => { clearTimeout(t); waits.delete(w); r(); }, t = setTimeout(w, ms); waits.add(w); });
 const hurry = () => { skip = true; for (const a of anims) a.finish(); for (const w of [...waits]) w(); };
 const actor = $("#actor"), letter = $("#letter");
-const setFrame = f => actor.style.backgroundPosition = `${f % 6 * 20}% ${Math.floor(f / 6) * 100 / 3}%`;
-async function play(ms, onFrame, id) { for (let f = 0; f < 24; f++) { if (id !== run) return; setFrame(f); if (!skip) onFrame?.(f); await wait(ms / 24); } }
-const ring = (cls, kf, ms, opt) => { const d = document.createElement("div"); d.className = cls; $("#open").insertBefore(d, actor); move(d, kf, ms, { easing: "ease-out", ...opt }).then(() => d.remove()); };
+const LAST = 35; // 마지막 장면: 장식은 그대로이고 편지만 빠진 그림
+const setFrame = f => actor.style.backgroundPosition = `${f % 6 * 20}% ${Math.floor(f / 6) * 20}%`;
+async function play(ms, id, at = {}, end = LAST) { // at = { 장면 번호: 그때 할 일 }
+  for (let f = 0; f < end; f++) { if (id !== run) return; setFrame(f); if (!skip) at[f]?.(); await wait(ms / LAST); }
+  if (id === run && end === LAST) setFrame(LAST);
+}
+const put = (cls, r, html = "") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; Object.assign(d.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); $("#open").append(d); return d; };
+const flash = big => { const d = put("flash", {}); d.removeAttribute("style"); $("#open").insertBefore(d, actor); move(d, [{ transform: "scale(.1)", opacity: 0 }, { opacity: .85, offset: .4 }, { transform: `scale(${big})`, opacity: 0 }], 1300, { easing: "ease-out" }).then(() => d.remove()); };
 const center = () => { const r = actor.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; };
 // 편지가 나올 때 장식이 비켜서는 자리(PC는 이미 왼쪽에 있으니 그대로)
-const aside = (y, ms = 700) => isPC() ? null : move(actor, [{ transform: "none" }, { transform: `translateY(${y}dvh) scale(.62)` }], ms);
+const aside = (y, k = .62, ms = 700) => isPC() ? null : move(actor, [{ transform: "none" }, { transform: `translateY(${y}dvh) scale(${k})` }], ms);
+
+// 편지를 넘겨받는 자리: 블렌더 그림 속 편지와 똑같은 곳·똑같은 크기
+function handoff(kind) { const r = actor.getBoundingClientRect(), [u, v, w] = layout.paper[kind]; setFrame(LAST); return { x: r.x + u * r.width, y: r.y + v * r.height, w: w * r.width }; }
+const fromTo = (at, r) => `translate(${at.x - r.x - r.w / 2}px,${at.y - r.y - r.h / 2}px) scale(${at.w / r.w})`;
+
+// 말린 편지가 편지 자리로 날아와, 끈이 풀리고 아래로 굴러가며 펼쳐진다
+async function unroll(id, kind) {
+  const at = handoff(kind), L = letter.getBoundingClientRect(), w = L.width * 1.07, h = w * rollImg.height / rollImg.width;
+  const box = { x: L.x + L.width / 2 - w / 2, y: L.y - h / 2, w, h }, roll = put("roll", box, '<img src="img/roll.webp" alt=""><img src="img/ribbon.webp" alt="">');
+  aside(31);
+  await move(roll, [{ transform: fromTo(at, box) }, { transform: "none" }], 950);
+  if (id !== run) return;
+  if (!skip) fxOpen.burst(L.x + L.width / 2, L.y, ["#ff6b5e", "#ffd36b", "#fff4cf"], 26, 4);
+  await move(roll.lastElementChild, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(30%) scale(1.06)" }], 320);
+  const go = { easing: "cubic-bezier(.45,.05,.35,1)" };
+  move(letter, [{ clipPath: "inset(0 -20% 100% -20%)", opacity: 1 }, { clipPath: "inset(0 -20% 0% -20%)", opacity: 1 }], 1250, go);
+  await move(roll, [{ transform: "none" }, { transform: `translateY(${L.height}px) scaleY(.5)` }], 1250, go);
+  if (id !== run) return;
+  move(letter, [{ clipPath: "inset(-100vmax)", opacity: 1 }, { clipPath: "inset(-100vmax)", opacity: 1 }], 1);
+  await move(roll, [{ opacity: 1 }, { opacity: 0 }], 260); roll.remove();
+}
+
+// 네모로 접은 편지가 날아와, 먼저 옆으로 한 번, 그다음 아래로 한 칸씩 펴진다
+async function unfold(id, kind) {
+  letter.style.minHeight = letter.offsetWidth / 2 + "px"; // 짧은 편지도 접은 모양이 네모가 되게
+  const at = handoff(kind), L = letter.getBoundingClientRect(), W = L.width, H = L.height, rows = Math.max(1, Math.round(H / (W / 2))), ch = H / rows;
+  const mid = { x: L.x + W / 4, y: L.y + (H - ch) / 2, w: W / 2, h: ch }, packet = put("fold", mid, '<img src="img/fold.webp" alt="">');
+  aside(29, .5);
+  await move(packet, [{ transform: fromTo(at, mid) + ` scaleY(${W / 2 / ch})` }, { transform: "rotate(8deg)", offset: .55 }, { transform: "none" }], 1000);
+  if (id !== run) return;
+  const sheet = put("sheet", { x: L.x, y: L.y, w: W, h: H }); sheet.setAttribute("aria-hidden", "true");
+  const cell = (cls, row, col) => { // 편지의 row번째 줄, col번째 칸(없으면 줄 전체)만 보이는 조각
+    const e = cls === "page" ? letter.cloneNode(true) : document.createElement("div"); e.className = cls; e.removeAttribute("id"); e.removeAttribute("tabindex"); e.style.minHeight = "0";
+    e.style.clipPath = `inset(${row * 100 / rows}% ${col === 0 ? 50 : 0}% ${100 - (row + 1) * 100 / rows}% ${col === 1 ? 50 : 0}%)`; sheet.append(e); return e;
+  };
+  const downs = []; for (let i = rows - 1; i > 0; i--) { const e = cell("page", i); e.style.transformOrigin = `50% ${i * 100 / rows}%`; e.style.opacity = 0; downs.unshift(e); }
+  cell("page", 0, 0); const back = cell("back", 0, 1), front = cell("page", 0, 1); back.style.backfaceVisibility = "visible";
+  for (const e of [back, front]) e.style.transform = "rotateY(-180deg)";
+  const shift = y => `translate(${W / 4}px,${y}px)`;
+  move(sheet, [{ transform: shift((H - ch) / 2) }, { transform: shift((H - ch) / 2) }], 1);
+  if (!skip) fxOpen.burst(L.x + W / 2, L.y + H / 2, [getComputedStyle(actor).getPropertyValue("--glow"), "#fff"], 60, 6, { g: .03, twinkle: true });
+  await move(packet, [{ opacity: 1 }, { opacity: 0 }], 260); packet.remove();
+  move(sheet, [{ transform: shift((H - ch) / 2) }, { transform: "none" }], 750);
+  move(back, [{ transform: "rotateY(-180deg)" }, { transform: "rotateY(0deg)" }], 750);
+  await move(front, [{ transform: "rotateY(-180deg)", filter: "brightness(.75)" }, { transform: "rotateY(0deg)", filter: "brightness(1)" }], 750);
+  for (const e of downs) { if (id !== run) return; await move(e, [{ transform: "rotateX(-90deg)", filter: "brightness(.65)", opacity: 1 }, { transform: "rotateX(0deg)", filter: "brightness(1)", opacity: 1 }], 520, { easing: OUT }); }
+  if (id !== run) return;
+  await move(letter, [{ opacity: 1 }, { opacity: 1 }], 1); sheet.remove();
+}
 
 const SCENES = {
-  // 선물: 흔들리다 뚜껑이 열리고, 상자 속에서 편지가 솟아오른다
+  // 선물: 흔들리다 뚜껑이 열리고, 상자 안에서 말린 편지가 올라온다
   async gift(id) {
-    await play(1500, f => { const [x, y, s] = center(); if (f === 8) ring("flash", [{ transform: "scale(.1)", opacity: 0 }, { opacity: .9, offset: .4 }, { transform: "scale(1.2)", opacity: 0 }], 1100); if (f > 7 && f < 20) fxOpen.burst(x - s * .06, y - s * .04, ["#ffd36b", "#fff4cf", "#ff6b5e", "#7fd6a0"], 9, 7, { vy: -5 - Math.random() * 7, g: .16, tail: 1 }); }, id);
-    if (id !== run) return;
-    aside(31);
-    const dx = isPC() ? "-40vw" : "0px";
-    await move(letter, [{ transform: `translate(${dx},${isPC() ? 4 : 20}dvh) scale(.12)`, opacity: 0 }, { opacity: 1, offset: .15 }, { transform: `translate(calc(${dx} * .7),-16dvh) scale(.5) rotate(-5deg)`, offset: .5 }, { transform: "none", opacity: 1 }], 1150, { easing: "ease-in-out" });
+    const pop = () => { const [x, y, s] = center(); fxOpen.burst(x - s * .05, y - s * .02, ["#ffd36b", "#fff4cf", "#ff6b5e", "#7fd6a0"], 16, 7, { up: 7, g: .16, tail: 1 }); };
+    await play(2700, id, { 9: () => flash(1.2), 10: pop, 12: pop, 14: pop, 16: pop });
+    if (id === run) await unroll(id, "gift");
   },
   // 구슬: 한 바퀴 돌아 반으로 갈라지고, 이음매에서 접힌 편지가 양옆으로 펴진다
   async ball(id) {
-    await play(1700, f => { if (f === 15) { const [x, y] = center(); fxOpen.burst(x, y, ["#ffd98a", "#fff"], 46, 6, { g: .02, twinkle: true }); ring("flash", [{ transform: "scale(.2)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "scale(1.5)", opacity: 0 }], 1000); } }, id);
+    await play(1800, id, { 22: () => { const [x, y] = center(); fxOpen.burst(x, y, ["#ffd98a", "#fff"], 46, 6, { g: .02, twinkle: true }); flash(1.5); } });
     if (id !== run) return;
     aside(-31);
     await move(letter, [{ transform: "perspective(900px) scaleX(.02) rotateY(40deg)", opacity: 0 }, { transform: "perspective(900px) scaleX(.06) rotateY(40deg)", opacity: 1, offset: .2 }, { transform: "perspective(900px) scaleX(.55) rotateY(-16deg)", offset: .6 }, { transform: "perspective(900px) scaleX(1) rotateY(0deg)", opacity: 1 }], 1000, { easing: "ease-out" });
   },
-  // 종: 좌우로 울리며 소리 물결이 퍼지고, 두루마리 편지가 아래로 풀린다
-  async bell(id) {
-    await play(2100, f => { if (f % 4 === 2 && f < 20) ring("wave", [{ transform: "scale(.6)", opacity: .9 }, { transform: "scale(3.2)", opacity: 0 }], 1300); }, id);
-    if (id !== run) return;
-    aside(-33, 600);
-    letter.style.transformOrigin = "50% 0";
-    await move(letter, [{ clipPath: "inset(0 -10% 100% -10%)", transform: "rotate(0)", opacity: 1 }, { clipPath: "inset(0 -10% 45% -10%)", transform: "rotate(3deg)", offset: .5 }, { clipPath: "inset(-5% -20% -20% -20%)", transform: "rotate(-2deg)", offset: .8 }, { clipPath: "inset(-5% -20% -20% -20%)", transform: "rotate(0)", opacity: 1 }], 1500, { easing: "ease-in-out" });
-  },
-  // 전구: 깜깜해졌다가 깜빡깜빡 켜지고, 빛이 닿는 곳부터 편지가 드러난다
+  // 전구: 깜깜한 데서 깜빡이다 켜지고, 위 뚜껑이 젖혀지며 말린 편지가 올라온다
   async bulb(id) {
     $("#open").classList.add("dark");
-    await play(2300, null, id);
+    await play(3000, id, { 13: () => flash(2.2), 20: () => { const [x, y, s] = center(); fxOpen.burst(x, y - s * .1, [getComputedStyle(actor).getPropertyValue("--glow"), "#fff"], 40, 5, { up: 4, g: .08, twinkle: true }); } });
     if (id !== run) return;
-    aside(-33, 600);
-    ring("flash", [{ transform: "scale(.3)", opacity: 0 }, { opacity: .75, offset: .6 }, { transform: "scale(2.6)", opacity: 0 }], 2200);
-    const at = isPC() ? "0% 50%" : "50% 0%";
-    await move(letter, [{ clipPath: `circle(0% at ${at})`, filter: "brightness(1.6)", opacity: 1 }, { clipPath: `circle(150% at ${at})`, filter: "brightness(1)", opacity: 1 }], 1500);
-    letter.style.boxShadow = "0 0 90px color-mix(in srgb, var(--glow) 55%, transparent)";
+    await unroll(id, "bulb");
+    if (id === run) letter.style.boxShadow = "0 0 90px color-mix(in srgb, var(--glow) 55%, transparent)";
   },
-  // 별: 빙글빙글 돌다 별똥별이 되어 하늘을 가르고, 떨어진 자리에 글자가 한 자씩 빛난다
+  // 별: 한 바퀴 돌고 금색 테두리를 따라 앞뒤로 갈라지며, 안에서 네모로 접은 편지가 떠오른다
   async star(id) {
-    const p = letter.firstElementChild; let i = 0;
-    const step = Math.min(38, 2600 / p.textContent.length);
-    p.replaceChildren(...[...new Intl.Segmenter("ko").segment(p.textContent)].map(({ segment: c }) => { const e = document.createElement("i"); e.textContent = c; e.style.setProperty("--d", 120 + i++ * step + "ms"); return e; }));
-    await play(1500, null, id);
-    if (id !== run) return;
-    const c = [getComputedStyle(actor).getPropertyValue("--glow"), "#fff"]; let flying = true;
-    const trail = () => { if (!flying || id !== run) return; const [x, y] = center(); fxOpen.burst(x, y, c, 5, 1.6, { g: .04, twinkle: true }); requestAnimationFrame(trail); };
-    if (!skip) trail();
-    const tx = isPC() ? "40vw" : "0px";
-    await move(actor, [{ transform: "none" }, { transform: "translate(-34vw,-38dvh) scale(.45) rotate(-200deg)", offset: .42, easing: "ease-in" }, { transform: `translate(${tx},0) scale(.1) rotate(-620deg)`, opacity: 1, offset: .98 }, { transform: `translate(${tx},0) scale(0)`, opacity: 0 }], 1500);
-    flying = false; if (id !== run) return;
-    const r = letter.getBoundingClientRect(); if (!skip) fxOpen.burst(r.x + r.width / 2, r.y + r.height / 2, c, 110, 9, { g: .03, twinkle: true });
-    if (skip) for (const e of p.children) e.style.animation = "none";
-    else { p.style.display = "none"; void p.offsetWidth; p.style.display = ""; } // 글자 빛나기를 지금부터 시작
-    await move(letter, [{ transform: "scale(.2)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 450, { easing: OUT });
+    await play(2700, id, { 14: () => { const [x, y] = center(); fxOpen.burst(x, y, [getComputedStyle(actor).getPropertyValue("--glow"), "#fff", "#ffd98a"], 80, 8, { g: .03, twinkle: true }); flash(1.5); } });
+    if (id === run) await unfold(id, "star");
   },
 };
 
@@ -256,7 +285,7 @@ async function openLetter(l, from) {
   $("#edit").hidden = !l.mine; $("#remove").hidden = !adminKey();
   $("#open").style.setProperty("--glow", GLOW[l.kind][tint(l)]);
   const img = new Image(); img.src = src;
-  await img.decode().catch(() => {}); // 그림을 못 받아도 편지는 보여 준다
+  await Promise.all([img, rollImg, ribbonImg, foldImg].map(q => q.decode().catch(() => {}))); // 그림을 못 받아도 편지는 보여 준다
   if (id !== run || $("#gate").open) return;
   actor.style.backgroundImage = `url(${src})`; setFrame(0);
   $("#open").showModal(); fxOpen.size(); letter.focus({ preventScroll: true });
@@ -272,7 +301,7 @@ $("#open").addEventListener("close", () => {
   run++; openEl?.classList.remove("away");
   for (const w of [...waits]) w();
   for (const a of anims) a.cancel(); anims.clear(); fxOpen.clear();
-  $("#open").classList.remove("dark"); document.querySelectorAll("#open .wave, #open .flash").forEach(e => e.remove()); letter.removeAttribute("style");
+  $("#open").classList.remove("dark"); document.querySelectorAll("#open > :is(.flash, .roll, .fold, .sheet)").forEach(e => e.remove()); letter.removeAttribute("style");
 });
 $("#open").onclick = e => { if (e.target.closest("button, #letter")) return; if (skip) $("#open").close(); else hurry(); }; // 연출 중 누르면 건너뛰고, 끝난 뒤 누르면 닫는다
 $("#close").onclick = () => $("#open").close();
