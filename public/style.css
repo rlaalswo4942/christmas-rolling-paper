@@ -100,8 +100,9 @@ form .error { margin: 0; color: #a3121f; font-size: 15px; } form .error:empty { 
 .page p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .page footer { margin-top: auto; padding-top: 16px; text-align: right; overflow-wrap: anywhere; }
 /* 말린 편지: 가로로 누운 두루마리가 아래로 굴러가며 편지를 편다 */
-.roll, .fold, .sheet { position: absolute; z-index: 3; }
+.roll, .ribbon, .fold, .sheet { position: absolute; z-index: 3; }
 .roll img, .fold img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ribbon { z-index: 4; background: url(img/ribbon.webp) 0 0 / 500% 300%; pointer-events: none; }
 /* 접은 편지: 같은 편지를 칸마다 한 장씩 겹쳐 두고 접힌 선을 따라 넘긴다 */
 .sheet { perspective: 1500px; }
 .sheet > * { position: absolute; inset: 0; backface-visibility: hidden; }

@@ -1,5 +1,5 @@
 # 장식 4종 × 색 3가지 × 36장면 렌더 (0번 장면 = 트리에 걸린 모습, 35번 = 34번에서 편지만 뺀 모습)
-# 종류에 paper 를 주면 화면에서 펼칠 편지 그림(말린 것·리본·접은 것)을 만든다
+# 종류에 paper 를 주면 화면에서 펼칠 편지 그림(말린 것·리본 풀리는 15장면·접은 것)을 만든다
 # blender -b --factory-startup -P items.py -- <출력폴더> <픽셀> <샘플> <장면 목록 또는 all> <종류,종류>
 import bpy, math, sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,20 +42,23 @@ def band(pts, width, m, axis=(0, 1, 0), cyc=False):
     for p in pts: v += [tuple(Vector(p)-ax), tuple(Vector(p)+ax)]
     f = [(2*i, 2*i+1, (2*i+3) % (2*n), (2*i+2) % (2*n)) for i in range(n if cyc else n-1)]
     o = mesh('ribbon', v, f, m, True); k = o.modifiers.new('so', 'SOLIDIFY'); k.thickness = .022; return o
-def bow(parent, m, sc=1):
+def bow(parent, m, sc=1, loop=1, tail=.5, knot=1):
+    """loop: 고리 크기(0이면 다 당겨져 없어짐), tail: 꼬리 길이, knot: 매듭 크기"""
     b = empty(parent=parent); b.scale = (sc,)*3
     for rz, L, H, w in ((0, .46, .23, .20), (math.pi, .46, .23, .20), (1.25, .34, .20, .17), (1.25+math.pi, .34, .20, .17)):
+        if loop < .12: break
+        L, H = L*loop, H*loop**.6
         P = []
         for i in range(29):
             a = 2*math.pi*i/28; q = .5-.5*math.cos(a); P.append((L*q, 0, .06+H*q**.5*.55+H*.62*math.sin(a)*q**.6))
         o = own(band(P, w, m), b); o.rotation_euler = (0, 0, rz+.25)
-    for rz in (-.55, -2.35):
-        P = [(.05+.50*i/10, 0, .05-.05*(i/10)**2+.035*math.sin(i*.7)) for i in range(11)]; o = own(band(P, .16, m), b); o.rotation_euler = (0, 0, rz)
-    k = own(lathe('knot', [(.001, 0), (.075, .02), (.10, .09), (.075, .16), (.001, .18)], m, 24), b); k.location = (0, 0, .02)
+    for rz in (-.55-1.3*(tail-.5), -2.35+1.0*(tail-.5)):
+        P = [(.05+tail*i/10, 0, .05-.05*(i/10)**2+.035*math.sin(i*.7)) for i in range(11)]; o = own(band(P, .16, m), b); o.rotation_euler = (0, 0, rz)
+    k = own(lathe('knot', [(.001, 0), (.075, .02), (.10, .09), (.075, .16), (.001, .18)], m, 24), b); k.location = (0, 0, .02); k.scale = (knot,)*3
     return b
 
 PAPER = (.98, .90, .74)
-ROLL, FOLD = .70, .42  # 말린 편지 길이, 접은 편지 한 변
+ROLL, FOLD, RIB = .70, .42, .50  # 말린 편지 길이, 접은 편지 한 변, 리본 그림 한 칸의 폭
 def scroll(parent=None):
     """돌돌 말린 편지(길이 방향 = x축). 안쪽 겹이 양 끝으로 조금씩 더 나온다"""
     e = empty(parent=parent); M = mat('paper', PAPER, .75, emit=.28); n = 150; v = []
@@ -100,18 +103,18 @@ def gift():
     own(bx((0, 0, .080), (.205, LW+.016, .212), R, .02), lid); own(bx((0, 0, .080), (LW+.016, .205, .212), R, .02), lid)
     bow(lid, R).location = (0, 0, .18)
     li = bpy.data.lights.new('in', 'POINT'); li.color = (1, .62, .25); li.shadow_soft_size = .15; lo = bpy.data.objects.new('in', li); s.collection.objects.link(lo); lo.parent = root; lo.location = (0, 0, .50)
-    sc, _ = scroll()
+    fo = folded()
     def pose(t):
         w = math.sin(t/.20*math.pi*5)*.07*(1-t/.20) if t < .20 else 0
         root.rotation_euler = (0, w, .42+w*.5); u = span(t, .18, .58); g = span(t, .18, .45)
         # 뚜껑: 위로 들렸다가 상자 오른쪽 뒤에 비스듬히 내려앉는다
         lid.location = (.86*u, .40*u, H+math.sin(min(1, u*1.02)*math.pi)*.46-.42*u*u); lid.rotation_euler = (0, 1.02*u, .25*u)
         li.energy = 45*g; bsdf(IN).inputs['Emission Color'].default_value = (1, .45, .12, 1); bsdf(IN).inputs['Emission Strength'].default_value = 3*g
-        # 편지: 상자 안에 서 있다가 곧게 올라와, 상자를 다 벗어난 뒤에 눕는다
-        up, lay = span(t, .48, .80), span(t, .74, .97)
-        sc.location = (0, 0, -.21+.87*up); sc.rotation_euler = (.9*up, math.pi/2*(1-lay), 0); sc.rotation_euler.x = .9*(up-lay)
-        show_letter(sc, t)
-    pose(1); hand('gift', sc, ROLL)
+        # 편지: 상자 안에 서 있다가 곧게 떠올라, 상자를 벗어난 뒤 살짝 흔들리며 앞을 본다
+        up = span(t, .46, .88); fo.location = (0, 0, -.36+1.02*up)
+        fo.rotation_euler = (.16*up, .30*math.sin(span(t, .62, .97)*2*math.pi), .42*(1-span(t, .60, .92)))
+        show_letter(fo, t)
+    pose(1); hand('gift', fo, FOLD)
     cols = [(RED, GOLDC), (GREEN, RED), (WHITE, RED)]
     return s, pose, lambda i: (color(M, cols[i][0]), color(R, cols[i][1]))
 
@@ -209,12 +212,34 @@ def paper():
     s = stage(.80); s.render.resolution_x = s.render.resolution_y = 1100
     e, tie = scroll()
     def shot(n): s.render.filepath = os.path.join(out, n+'.png'); bpy.ops.render.render(write_still=True)
-    ties = set(tie.children_recursive); rolls = set(e.children_recursive)-ties
-    for o in ties: o.hide_render = True
+    for o in tie.children_recursive: bpy.data.objects.remove(o)
     shot('roll')
-    for o in ties: o.hide_render = False
-    for o in rolls: o.is_holdout = True  # 종이 자리를 뚫어 리본만 남긴다
-    shot('ribbon')
+    # 리본 풀리기: 고리가 당겨져 매듭만 남고(0~7) → 매듭이 풀려 한 줄이 되어 팔랑이며 흘러내린다(8~14)
+    for o in e.children_recursive: o.is_holdout = True  # 종이 자리를 뚫어 리본만 남긴다
+    s.camera.data.ortho_scale = RIB; s.render.resolution_x = s.render.resolution_y = 440; R = mat('tie', RED, .5, sheen=.4)
+    def strand(h, u):
+        from mathutils import Vector
+        C = []
+        for i in range(61):
+            q = i/30-1; tent = (.135*q, .052-.20*abs(q)**1.15); wave = (.205*q, .012-.07*u+.034*math.sin(q*5.2+.6+2.2*u)-.03*q)
+            C.append(Vector((tent[0]+(wave[0]-tent[0])*u, -.066-.03*u*math.cos(q*3), tent[1]+(wave[1]-tent[1])*u)))
+        V = []
+        for i, c in enumerate(C):
+            d = (C[min(60, i+1)]-C[max(0, i-1)]).normalized(); side = Vector((-d.z, 0, d.x)); a = (.35+.75*u)*math.sin((i/30-1)*4.4+3*u)
+            k = (side*math.cos(a)+Vector((0, -1, 0))*math.sin(a))*.024; V += [tuple(c-k), tuple(c+k)]
+        o = own(mesh('strand', V, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(60)], R, True), h); o.modifiers.new('so', 'SOLIDIFY').thickness = .003
+    for f in range(15):
+        h = empty()
+        if f < 8:
+            pull = span(f/7, 0, .9)
+            own(band([(0, -.0565*math.cos(math.pi*i/30), .0565*math.sin(math.pi*i/30)) for i in range(61)], .052, R, (1, 0, 0)), h).modifiers[0].thickness = .003
+            b = bow(h, R, .23, 1-pull, .5+.36*pull, 1-.25*pull); b.location = (0, -.052, .004); b.rotation_euler = (math.pi/2, 0, 0)
+        else: strand(h, span(f, 7.5, 13.5))
+        for o in h.children_recursive:
+            if o.type == 'MESH' and any(m.type == 'SOLIDIFY' for m in o.modifiers): o.modifiers.new('wn', 'WEIGHTED_NORMAL')
+        shot(f'ribbon_{f:02d}')
+        for o in [h]+h.children_recursive: bpy.data.objects.remove(o)
+    s.render.resolution_x = s.render.resolution_y = 1100
     for o in e.children_recursive: o.hide_render = True
     f = folded(); f.rotation_euler = (.16, 0, 0); s.camera.data.ortho_scale = .5; shot('fold')
 if 'paper' in KINDS: paper()

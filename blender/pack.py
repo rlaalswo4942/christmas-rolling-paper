@@ -19,10 +19,14 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(8) as ex:
         for k, i, b in ex.map(one, [(items, k, i) for k in ('gift', 'ball', 'bulb', 'star') for i in range(3)]): bbox[k] = b
     paper = {k: json.load(open(f'{items}/paper_{k}.json')) for k in ('gift', 'bulb', 'star')}
-    for names in (('ribbon', 'roll'), ('fold',)):  # 리본과 종이는 같은 크기로 잘라 그대로 겹친다
-        bb = Image.open(f'{items}/{names[-1]}.png').getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox()
-        if names[0] == 'ribbon': m = int((bb[3]-bb[1])*.75); bb = (bb[0], bb[1]-m, bb[2], bb[3]+m)
-        for n in names: Image.open(f'{items}/{n}.png').crop(bb).save(f'{OUT}/img/{n}.webp', quality=88, method=6)
+    for n in ('roll', 'fold'):  # 가운데가 어긋나지 않게 위아래·좌우 똑같이 자른다
+        a = Image.open(f'{items}/{n}.png'); w = a.width; bb = a.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox()
+        x, y = (max(w/2-bb[k], bb[k+2]-w/2) for k in (0, 1)); box = (int(w/2-x), int(w/2-y), int(w/2+x), int(w/2+y))
+        a.crop(box).save(f'{OUT}/img/{n}.webp', quality=88, method=6)
+        if n == 'roll': paper['ribbon'] = round(.50/(2*x/w*.80), 4)  # 말린 편지 폭을 1로 본 리본 한 칸의 폭(items.py의 RIB, 0.80은 그때 화면 폭)
+    rib = [Image.open(f'{items}/ribbon_{f:02d}.png') for f in range(15)]; w = rib[0].width; sheet = Image.new('RGBA', (w*5, w*3))
+    for f, a in enumerate(rib): sheet.paste(a, (w*(f % 5), w*(f//5)))
+    sheet.save(f'{OUT}/img/ribbon.webp', quality=82, method=6)
     im = Image.open(scene+'/scene.png').convert('RGB'); w, h = im.size
     im.save(OUT+'/img/scene.webp', quality=84, method=6)
     m = int(h*.6); im.crop(((w-m)//2, 0, (w+m)//2, h)).save(OUT+'/img/scene-m.webp', quality=84, method=6)
