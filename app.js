@@ -6,7 +6,6 @@ const HEIGHT = { gift: 8.8, ball: 6, bulb: 6.4, star: 5.8 }; // 배경 세로 �
 const GLOW = { bulb: ["#ffb02e", "#ff4038", "#3fe07a"], star: ["#ffc23d", "#a9ccff", "#ff6a86"], gift: ["#ffb84d", "#ffb84d", "#ffb84d"], ball: ["#ffb84d", "#ffb84d", "#ffb84d"] };
 const PAPER = ["#fff1b8", "#ffd9d2", "#d8efd0", "#d3e6fb", "#fff8ea"];
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const isPC = () => document.documentElement.dataset.view === "pc";
 const tint = l => l.id % 3;
 const adminKey = () => new URLSearchParams(location.hash.slice(1)).get("admin"); // 관리자: 주소 끝에 #admin=암호
 
@@ -156,18 +155,12 @@ const count = () => $("#left").textContent = `${form.message.value.length} / 500
 form.message.oninput = count;
 const read = () => ({ kind: form.kind.value, name: form.name.value, message: form.message.value });
 const fill = d => { form.kind.value = d.kind; $("#name").value = d.name; form.message.value = d.message; count(); $("#error").textContent = ""; };
-function dock() { // PC는 옆에 늘 열어 두고, 휴대폰은 누를 때만 연다
-  const w = $("#write"); if (w.open) w.close();
-  if (isPC()) { const f = document.activeElement; w.show(); f?.focus?.(); if (f === document.body || !f) document.activeElement.blur(); }
-}
-function showForm() { if (isPC()) form.message.focus(); else $("#write").showModal(); }
-function label() { $("#write").classList.toggle("editing", !!editing); $("#write-title").textContent = editing ? "내 편지 고치기" : "트리에 편지 달기"; $("#send").textContent = editing ? "고친 내용 저장" : "트리에 달기"; $("#cancel").textContent = editing ? "그만 고치기" : "닫기"; }
-function startEdit(l) { if (!editing) draft = read(); editing = l.id; fill(l); label(); showForm(); }
+function label() { $("#write-title").textContent = editing ? "내 편지 고치기" : "트리에 편지 달기"; $("#send").textContent = editing ? "고친 내용 저장" : "트리에 달기"; $("#cancel").textContent = editing ? "그만 고치기" : "닫기"; }
+function startEdit(l) { if (!editing) draft = read(); editing = l.id; fill(l); label(); $("#write").showModal(); }
 function leaveEdit() { if (!editing) return; editing = null; fill(draft); label(); }
-$("#add").onclick = showForm;
-$("#cancel").onclick = () => { leaveEdit(); if (!isPC()) $("#write").close(); };
+$("#add").onclick = () => $("#write").showModal();
+$("#cancel").onclick = () => { leaveEdit(); $("#write").close(); };
 $("#write").addEventListener("cancel", leaveEdit);
-PC.addEventListener("change", dock);
 form.onsubmit = async e => {
   e.preventDefault(); $("#send").disabled = true; $("#error").textContent = "";
   try {
@@ -175,7 +168,7 @@ form.onsubmit = async e => {
     changed = Date.now();
     letters = id ? letters.map(q => q.id === id ? l : q) : [...letters, l];
     if (id) leaveEdit(); else { form.message.value = ""; count(); }
-    if (!isPC()) $("#write").close();
+    $("#write").close();
     tree = place().get(l.id).tree; render(); sparkle(l.id);
   } catch (err) { $("#error").textContent = err.message; }
   $("#send").disabled = false;
@@ -200,8 +193,8 @@ async function play(ms, id, at = {}, end = LAST) { // at = { 장면 번호: 그�
 const put = (cls, r, html = "") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; Object.assign(d.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); $("#open").append(d); return d; };
 const flash = big => { const d = put("flash", {}); d.removeAttribute("style"); $("#open").insertBefore(d, actor); move(d, [{ transform: "scale(.1)", opacity: 0 }, { opacity: .85, offset: .4 }, { transform: `scale(${big})`, opacity: 0 }], 1300, { easing: "ease-out" }).then(() => d.remove()); };
 const center = () => { const r = actor.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.height]; };
-// 편지가 나올 때 장식이 비켜서는 자리(PC는 이미 왼쪽에 있으니 그대로)
-const aside = (y, k = .62, ms = 700) => isPC() ? null : move(actor, [{ transform: "none" }, { transform: `translateY(${y}dvh) scale(${k})` }], ms);
+// 편지가 나올 때 장식이 비켜서는 자리
+const aside = (y, k = .62, ms = 700) => move(actor, [{ transform: "none" }, { transform: `translateY(${y}dvh) scale(${k})` }], ms);
 
 // 편지를 넘겨받는 자리: 블렌더 그림 속 편지와 똑같은 곳·똑같은 크기
 function handoff(kind) { const r = actor.getBoundingClientRect(), [u, v, w] = layout.paper[kind]; setFrame(LAST); return { x: r.x + u * r.width, y: r.y + v * r.height, w: w * r.width }; }
@@ -213,7 +206,7 @@ async function unroll(id, kind) {
   const box = { x: cx - w / 2, y: L.y - h / 2, w, h }, rbox = { x: cx - q / 2, y: L.y - q / 2, w: q, h: q };
   const roll = put("roll", box, '<img src="img/roll.webp" alt="">'), ribbon = put("ribbon", rbox);
   const tie = f => ribbon.style.backgroundPosition = `${f % 5 * 25}% ${Math.floor(f / 5) * 50}%`; tie(0);
-  aside(31);
+  aside(28, .5);
   move(ribbon, [{ transform: fromTo({ ...at, w: at.w * layout.paper.ribbon }, rbox) }, { transform: "none" }], 850);
   await move(roll, [{ transform: fromTo(at, box) }, { transform: "none" }], 850);
   const untie = (async () => {
@@ -239,7 +232,7 @@ async function unfold(id, kind) {
   letter.style.minHeight = letter.offsetWidth / 2 + "px"; // 짧은 편지도 접은 모양이 네모가 되게
   const at = handoff(kind), L = letter.getBoundingClientRect(), W = L.width, H = L.height, rows = Math.max(1, Math.round(H / (W / 2))), ch = H / rows;
   const mid = { x: L.x + W / 4, y: L.y + (H - ch) / 2, w: W / 2, h: ch }, packet = put("fold", mid, '<img src="img/fold.webp" alt="">');
-  aside(29, .5);
+  aside(26, .46);
   await move(packet, [{ transform: fromTo(at, mid) + ` scaleY(${W / 2 / ch})` }, { transform: "rotate(8deg)", offset: .55 }, { transform: "none" }], 1000);
   if (id !== run) return;
   const sheet = put("sheet", { x: L.x, y: L.y, w: W, h: H }); sheet.setAttribute("aria-hidden", "true");
@@ -330,8 +323,8 @@ const XMAS = location.hash.includes("preview") ? Date.now() + 15000 : Date.parse
 let armed = null, shownCount = null, show = 0;
 function tick() {
   const left = XMAS - now(), s = Math.ceil(left / 1000);
-  // 편지를 쓰는 중(휴대폰)이거나 이름을 적는 중이면 다 쓸 때까지 기다린다
-  const busy = $("#gate").open || (!isPC() && $("#write").open);
+  // 편지를 쓰는 중이거나 이름을 적는 중이면 다 쓸 때까지 기다린다
+  const busy = $("#gate").open || $("#write").open;
   if (armed === null && loaded) armed = left > 0;
   $("#clock").hidden = left <= 0; $("#replay").hidden = left > 0 || !loaded;
   if (left > 0) {
@@ -378,7 +371,7 @@ $("#back").onclick = endFinale; $("#replay").onclick = finale;
 /* ---------- 시작 ---------- */
 (async () => {
   layout = await (await fetch("layout.json")).json();
-  dock(); count(); status();
+  count(); status();
   if (me) load(); else askName();
   tick(); setInterval(tick, 200);
   setInterval(() => document.hidden || load(), 15000);
