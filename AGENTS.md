@@ -1,0 +1,26 @@
+# 크리스마스 롤링페이퍼
+
+동아리 이벤트용 사이트. 편지를 쓰면 트리에 선물(아래)·구슬·종(가운데)·전구·별(위)이 하나씩 달리고, 누르면 요소마다 다른 연출로 편지가 열린다.
+2026-12-25 0시(한국 시각)에 카운트다운 → 불꽃놀이 → 편지가 하늘에 메모지처럼 붙는다.
+
+## 구조
+- `public/` 빌드 없는 정적 화면. `app.js` 하나에 전부 있고, 자리와 그림 크기는 `layout.json`(블렌더가 계산)에서 읽는다.
+- `api/login.js` 이름 → 고유 아이디, `api/letters.js` 편지 목록·쓰기·고치기·지우기. Vercel 함수 + Neon Postgres, 표는 `schema.sql`.
+- `blender/` 배경(`scene.py`)·장식(`items.py`)을 만드는 코드와 `.blend`. 24장면짜리 그림을 `pack.py`로 묶는다.
+
+## 규칙
+- 본명(members.name)과 아이디(members.id)는 다른 사람에게 가는 응답에 절대 넣지 않는다. 아이디는 로그인 표 노릇을 한다. `test.mjs`가 지킨다.
+- 편지 글은 남이 쓴 값이다. 화면에는 `textContent`로만 넣는다.
+- PC(마우스 + 1000px 이상)와 휴대폰 화면은 따로 구성한다. `html[data-view]`로 나뉘며 둘 다 확인한다.
+
+## 명령
+- `npm run dev` → http://localhost:8795 (끄면 지워지는 시험용 저장소)
+- `npm test` 저장 기능 시험
+- 주소 끝 `#preview` = 15초 뒤를 0시로 치고 미리 보기, `#admin=암호` = 편지 지우기 단추(서버의 `ADMIN_KEY`와 같아야 함)
+- 그림 다시 만들기(장식은 종류별로 나눠 동시에 돌려도 된다):
+  - `blender -b --factory-startup -P blender/items.py -- <폴더> 400 40 all gift,ball,bell,bulb,star`
+  - `blender -b --factory-startup -P blender/scene.py -- <폴더> 3840 96`
+  - `python blender/pack.py <장식 폴더> <배경 폴더>`
+
+## 배포에 필요한 것
+Vercel 환경 변수 `DATABASE_URL`(Neon), `ADMIN_KEY`. 처음 한 번 `schema.sql`을 실행한다.

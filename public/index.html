@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#202641">
+<script>
+/* 기기에 맞는 화면 고르기: 마우스가 있는 넓은 화면은 pc, 나머지는 mobile */
+const PC = matchMedia("(min-width: 1000px) and (pointer: fine)");
+const setView = () => document.documentElement.dataset.view = PC.matches ? "pc" : "mobile";
+setView(); PC.addEventListener("change", setView);
+</script>
+<title>크리스마스 롤링페이퍼</title>
+<meta name="description" content="트리에 편지를 달아 주세요. 12월 25일 0시에 모두 함께 열어 봐요.">
+<link rel="icon" href="img/star0.webp">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=Nanum+Pen+Script&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div id="world">
+    <picture>
+      <source media="(max-aspect-ratio: 3/5)" srcset="img/scene-m.webp">
+      <img src="img/scene.webp" alt="눈 덮인 숲속의 크리스마스트리">
+    </picture>
+    <div id="items"></div>
+  </div>
+  <canvas id="fx"></canvas>
+
+  <header>
+    <div><h1>크리스마스<br>롤링페이퍼</h1><button id="me" class="text" hidden></button></div>
+    <div class="side">
+      <div id="clock"><small>크리스마스까지</small><b></b></div>
+      <button id="replay" class="quiet" hidden>불꽃놀이 보기</button>
+      <p id="status" role="status"></p>
+      <button id="mine" class="text" hidden>내 편지 찾기</button>
+    </div>
+  </header>
+
+  <footer>
+    <div class="bar">
+      <button id="prev" class="quiet round" aria-label="이전 트리" hidden>‹</button>
+      <button id="add">편지 달기</button>
+      <button id="next" class="quiet round" aria-label="다음 트리" hidden>›</button>
+    </div>
+  </footer>
+
+  <div id="count" aria-live="assertive"></div>
+  <section id="finale" hidden aria-label="모두의 편지">
+    <h2>메리 크리스마스!</h2>
+    <div id="wall"></div>
+    <button id="back" class="quiet">트리로 돌아가기</button>
+  </section>
+</main>
+
+<dialog id="gate" aria-labelledby="gate-title">
+  <form>
+    <h2 id="gate-title">이름을 알려 주세요</h2>
+    <label for="real">본명</label>
+    <input id="real" maxlength="20" required autocomplete="name">
+    <p class="hint">본명은 다른 사람에게 보이지 않아요. 편지에는 원하는 이름을 따로 적을 수 있어요. 다른 기기에서도 같은 이름으로 들어오면 내 편지가 이어져요.</p>
+    <p class="error" id="gate-error" role="alert"></p>
+    <button id="enter">들어가기</button>
+  </form>
+</dialog>
+
+<dialog id="write" aria-labelledby="write-title">
+  <form>
+    <h2 id="write-title">트리에 편지 달기</h2>
+    <fieldset>
+      <legend>무엇으로 달까요?</legend>
+      <div id="kinds"></div>
+    </fieldset>
+    <label for="name">편지에 보일 이름</label>
+    <input id="name" name="name" maxlength="20" required autocomplete="nickname" placeholder="별명도 좋아요">
+    <label for="message">편지 <span id="left">0 / 500</span></label>
+    <textarea id="message" name="message" maxlength="500" rows="5" required placeholder="올해 고마웠던 일을 적어 보세요"></textarea>
+    <p class="error" id="error" role="alert"></p>
+    <div class="bar"><button type="button" class="quiet" id="cancel">닫기</button><button id="send">트리에 달기</button></div>
+  </form>
+</dialog>
+
+<dialog id="open" aria-label="편지">
+  <canvas></canvas>
+  <div id="actor" aria-hidden="true"></div>
+  <article id="letter" tabindex="-1"><p></p><footer></footer></article>
+  <div class="bar"><button id="remove" class="quiet" hidden>지우기</button><button id="edit" hidden>고치기</button><button id="close" class="quiet">닫기</button></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

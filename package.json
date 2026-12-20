@@ -1,0 +1,7 @@
+{
+  "name": "christmas-rolling-paper",
+  "private": true,
+  "scripts": { "dev": "node dev.mjs", "test": "node test.mjs" },
+  "dependencies": { "@neondatabase/serverless": "1.2.0" },
+  "devDependencies": { "@electric-sql/pglite": "^0.3.0" }
+}
