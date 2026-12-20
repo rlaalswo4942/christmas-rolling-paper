@@ -13,8 +13,19 @@ def one(a):
     bb = fr[0].getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox()
     fr[0].crop(bb).save(f'{OUT}/img/{k}{i}.webp', quality=88, method=6)
     return k, i, [round(v/w, 4) for v in bb]
+# 불꽃 메모: 흑백 모양에 빛 번짐을 더하고 색을 입힌다. 색 차례는 app.js의 FIRE와 같다
+FIRE = ['#ffd36b', '#ff5a5f', '#6fe3a1', '#7fb6ff', '#ff8fc7', '#ffae42']
+def fire(src):
+    from PIL import ImageFilter, ImageChops, ImageColor
+    for i, col in enumerate(FIRE):
+        g = Image.open(f'{src}/fire_{"abc"[i % 3]}.png').convert('L')
+        for r, k in ((5, 1.5), (20, 1.3)): g = ImageChops.add(g, g.filter(ImageFilter.GaussianBlur(r)).point(lambda v: int(min(255, v*k*.6))))
+        g = g.resize((560, 560), Image.LANCZOS); rgb = ImageColor.getrgb(col)
+        ch = [g.point(lambda v, c=c: int(c+(255-c)*max(0, min(1, .85*(v-185)/70)))) for c in rgb]
+        Image.merge('RGBA', (*ch, g)).save(f'{OUT}/img/fire{i}.webp', quality=82, method=6)
 if __name__ == '__main__':
     items, scene = sys.argv[1:3]
+    fire(items)
     bbox = {}
     with ProcessPoolExecutor(8) as ex:
         for k, i, b in ex.map(one, [(items, k, i) for k in ('gift', 'ball', 'bulb', 'star') for i in range(3)]): bbox[k] = b

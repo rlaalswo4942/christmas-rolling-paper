@@ -4,7 +4,6 @@ const ZONE = { gift: "gift", ball: "ornament", bulb: "light", star: "light" };
 const LABEL = { gift: "선물상자", ball: "유리구슬", bulb: "전구", star: "별" };
 const HEIGHT = { gift: 8.8, ball: 6, bulb: 6.4, star: 5.8 }; // 배경 세로 길이의 몇 %
 const GLOW = { bulb: ["#ffb02e", "#ff4038", "#3fe07a"], star: ["#ffc23d", "#a9ccff", "#ff6a86"], gift: ["#ffb84d", "#ffb84d", "#ffb84d"], ball: ["#ffb84d", "#ffb84d", "#ffb84d"] };
-const PAPER = ["#fff1b8", "#ffd9d2", "#d8efd0", "#d3e6fb", "#fff8ea"];
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tint = l => l.id % 3;
 const adminKey = () => new URLSearchParams(location.hash.slice(1)).get("admin"); // 관리자: 주소 끝에 #admin=암호
@@ -335,36 +334,74 @@ function tick() {
   if (big !== shownCount) { shownCount = big; if (big && $("#open").open) $("#open").close(); $("#count").innerHTML = big ? `<span>${big}</span>` : ""; }
   if (armed && left <= 0 && !busy) { armed = false; finale(); }
 }
-const FIRE = [["#ffd36b", "#fff3cf"], ["#ff5a5f", "#ffc2b8"], ["#6fe3a1", "#e2ffe9"], ["#7fb6ff", "#e8f1ff"], ["#ff8fc7", "#ffe3f2"], ["#ffae42", "#ff5a5f"]];
-function rocket() {
-  const W = fx.w(), H = fx.h(), x = W * (.12 + Math.random() * .76), top = H * (.1 + Math.random() * .4), v = (H - top) / 46, c = FIRE[Math.floor(Math.random() * FIRE.length)], R = Math.min(W, H);
-  fx.add({ x, y: H * .92, vx: (Math.random() - .5) * 1.4, vy: -v, g: 0, drag: 1, life: 46, color: "#ffe2a6", size: 2.5, tail: 5, end: b => {
-    const n = W < 700 ? 80 : 120, sp = R / 85, kind = Math.random();
+const FIRE = [["#ffd36b", "#fff3cf"], ["#ff5a5f", "#ffc2b8"], ["#6fe3a1", "#e2ffe9"], ["#7fb6ff", "#e8f1ff"], ["#ff8fc7", "#ffe3f2"], ["#ffae42", "#ffe2a6"]]; // img/fire0~5.webp 와 같은 차례
+// 아래에서 (x, y)로 쏘아 올려 터뜨린다
+function rocket(x, y, c, n, sp, life) {
+  const H = fx.h(), gold = Math.random() > .75;
+  fx.add({ x: x + (Math.random() - .5) * 60, y: H, vx: 0, vy: 0, g: 0, drag: 1, life: 1, color: c[0], size: 1, tail: 0, end: b => fx.add({ x: b.x, y: H, vx: (x - b.x) / life, vy: (y - H) / life, g: 0, drag: 1, life, color: "#ffe2a6", size: 2.5, tail: 5, end: b => {
     for (let i = 0; i < n; i++) { // 둥근 공 모양으로 고르게 퍼진다
-      const a = i * 2.39996, z = 1 - 2 * (i + .5) / n, q = Math.sqrt(1 - z * z) * sp * (kind < .25 ? (i % 2 ? 1 : .5) : .95 + Math.random() * .1);
-      fx.add({ x: b.x, y: b.y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, g: kind > .75 ? .06 : .035, drag: .966, life: (kind > .75 ? 105 : 72) + Math.random() * 26, color: c[i % 3 ? 0 : 1], size: 2.2, tail: kind > .75 ? 6 : 3, twinkle: true });
+      const a = i * 2.39996, z = 1 - 2 * (i + .5) / n, q = Math.sqrt(1 - z * z) * sp * (.95 + Math.random() * .1);
+      fx.add({ x: b.x, y: b.y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, g: gold ? .06 : .035, drag: .966, life: (gold ? 105 : 72) + Math.random() * 26, color: c[i % 3 ? 0 : 1], size: 2.2, tail: gold ? 6 : 3, twinkle: true });
     }
     fx.burst(b.x, b.y, ["#fff"], 14, sp * .4, { life: 16, size: 4 });
-  } });
+  } }) });
 }
+const anyRocket = () => { const W = fx.w(), H = fx.h(); rocket(W * (.1 + Math.random() * .8), H * (.1 + Math.random() * .45), FIRE[Math.floor(Math.random() * 6)], W < 700 ? 80 : 120, Math.min(W, H) / 85, 46); };
 const later = (f, ms, id) => setTimeout(() => { if (id === show) f(); }, ms);
-async function finale() {
-  const id = ++show; await load(); if (id !== show) return;
-  if ($("#open").open) $("#open").close();
-  document.body.classList.add("sky"); $("#wall").replaceChildren(); $("#finale").hidden = false;
-  const volley = t => { if (document.hidden || CALM) return later(() => volley(t), 1000, id); rocket(); if (t < 26) later(rocket, 180, id); later(() => volley(t + 1), t < 26 ? 420 + Math.random() * 380 : 2200 + Math.random() * 1800, id); };
-  volley(0);
-  const list = [...letters], gap = Math.min(450, Math.max(70, 16000 / list.length));
-  const wall = $("#wall"); let follow = true; wall.onwheel = wall.ontouchstart = () => follow = false;
-  list.forEach((l, i) => later(() => {
-    const b = document.createElement("button"), t = document.createElement("span"), n = document.createElement("b"), rnd = k => Math.abs(Math.sin(l.id * 12.9898 + k * 78.233) * 43758.5453) % 1;
-    b.className = "note"; t.textContent = l.message; n.textContent = l.name; b.append(t, n);
-    b.style.cssText = `--paper:${PAPER[Math.floor(rnd(1) * PAPER.length)]};--r:${rnd(2) * 9 - 4.5}deg;--x:${rnd(3) * 12 - 6}px;--y:${rnd(4) * 16 - 8}px`;
-    b.onclick = () => { follow = false; openLetter(letters.find(q => q.id === l.id) || l, b); };
-    wall.append(b); if (follow) wall.scrollTo({ top: wall.scrollHeight, behavior: CALM ? "auto" : "smooth" });
-    if (i === list.length - 1) later(() => follow && wall.scrollTo({ top: 0, behavior: CALM ? "auto" : "smooth" }), 2200, id);
-  }, CALM ? 0 : 5200 + i * gap, id));
+
+// 불꽃 메모를 무작위로 흩는다: 이미 놓인 불꽃 옆 아무 방향에 조금 띄워 붙이므로 겹치지도, 멀어지지도 않는다
+function scatter(sizes, W, H) {
+  const out = [], fits = sizes.reduce((s, r) => s + Math.PI * (r + 10) ** 2, 0) < W * H * .66, rnd = (a, b) => a + Math.random() * (b - a);
+  for (const r of sizes) {
+    let best = null, cost = Infinity;
+    if (!out.length) best = { x: fits ? W / 2 + rnd(-.1, .1) * W : rnd(r, W - r), y: 0, r };
+    for (let k = 0; out.length && (k < 500 || !best); k++) {
+      const o = out[out.length - 1 - Math.floor(Math.random() * Math.min(out.length, 24))], a = rnd(0, 6.283), d = o.r + r + rnd(14, 34), x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d;
+      if (x < r || x > W - r || (!fits && y < 0) || out.some(q => Math.hypot(q.x - x, q.y - y) < q.r + r + 14)) continue;
+      const c = (fits ? Math.hypot((x - W / 2) * H / W, y) : y + r * rnd(0, 1)) * (fits ? rnd(1, 1.3) : 1); // 다 들어가면 가운데로 모으고, 많으면 아래로 이어 간다
+      if (c < cost) { cost = c; best = { x, y, r }; }
+    }
+    out.push(best);
+  }
+  const top = Math.min(...out.map(q => q.y - q.r)), h = Math.max(...out.map(q => q.y + q.r)) - top, shift = Math.max(0, (H - h) / 2) - top;
+  for (const q of out) q.y += shift;
+  return { spots: out, height: Math.max(h, h > H ? 0 : H) };
 }
+const wall = $("#wall"), sky = $("#sky");
+function spread() { // 화면 크기에 맞춰 불꽃 메모 자리를 정한다
+  const W = sky.clientWidth, H = wall.clientHeight - 56, memos = [...sky.children], big = Math.min(126, Math.max(82, W * .228));
+  if (!memos.length) return [];
+  const fit = Math.sqrt(W * H * .56 / memos.length / Math.PI) / .92 - 10, R = fit < big * .78 ? big : Math.min(big, fit); // 조금만 넘칠 때는 살짝 줄여 한 화면에 담는다
+  const { spots, height } = scatter(memos.map(b => R * (.8 + .2 * Math.min(1, b.textContent.length / 60))), W, H);
+  sky.style.height = height + "px";
+  memos.forEach((b, i) => { const { x, y, r } = spots[i]; Object.assign(b.style, { left: x - r + "px", top: y - r + "px", width: 2 * r + "px", height: 2 * r + "px" }); });
+  return spots;
+}
+async function finale() {
+  const id = ++show; FIRE.forEach((_, i) => new Image().src = `img/fire${i}.webp`);
+  await load(); if (id !== show) return;
+  if ($("#open").open) $("#open").close();
+  document.body.classList.add("sky"); sky.replaceChildren(); $("#finale").hidden = false; wall.scrollTop = 0;
+  const volley = t => { if (document.hidden || CALM) return later(() => volley(t), 1000, id); anyRocket(); if (t < 8) later(anyRocket, 180, id); later(() => volley(t + 1), t < 8 ? 420 + Math.random() * 300 : 3500 + Math.random() * 3000, id); };
+  volley(0);
+  const gap = Math.min(520, Math.max(80, 16000 / letters.length)), behavior = CALM ? "auto" : "smooth";
+  letters.forEach(l => {
+    const b = document.createElement("button"), t = document.createElement("span"), n = document.createElement("b");
+    b.className = "memo"; t.textContent = l.message; n.textContent = l.name; b.append(t, n);
+    b.style.setProperty("--fire", `url(img/fire${l.id % 6}.webp)`); b.style.setProperty("--d", -Math.random() * 4 + "s");
+    b.onclick = () => { follow = false; openLetter(letters.find(q => q.id === l.id) || l, b); };
+    sky.append(b);
+  });
+  const spots = spread(); let follow = true; wall.onwheel = wall.ontouchstart = () => follow = false;
+  [...sky.children].forEach((b, i) => later(() => {
+    const { y } = spots[i], to = Math.max(0, Math.min(wall.scrollHeight - wall.clientHeight, y - wall.clientHeight * .6));
+    if (follow) wall.scrollTo({ top: to, behavior });
+    if (!CALM && !document.hidden) { const w = wall.getBoundingClientRect(), s = sky.getBoundingClientRect(); rocket(s.x + b.offsetLeft + b.offsetWidth / 2, w.y + b.offsetTop + b.offsetHeight / 2 - (follow ? to : wall.scrollTop), FIRE[letters[i] ? letters[i].id % 6 : 0], 46, b.offsetWidth / 52, 38); }
+    later(() => b.classList.add("lit"), CALM ? 0 : 650, id); // 불꽃이 터지는 순간 메모가 켜진다
+    if (i === spots.length - 1) later(() => follow && wall.scrollTo({ top: 0, behavior }), 2600, id);
+  }, CALM ? 0 : 4400 + i * gap, id));
+}
+addEventListener("resize", () => { if (!$("#finale").hidden) spread(); });
 function endFinale() { show++; $("#finale").hidden = true; document.body.classList.remove("sky"); render(); }
 $("#back").onclick = endFinale; $("#replay").onclick = finale;
 

@@ -1,7 +1,7 @@
 # 크리스마스 롤링페이퍼
 
 동아리 이벤트용 사이트. 편지를 쓰면 트리에 선물(아래)·구슬(가운데)·전구·별(위)이 하나씩 달리고, 누르면 요소마다 다른 연출로 편지가 열린다.
-2026-12-25 0시(한국 시각)에 카운트다운 → 불꽃놀이 → 편지가 하늘에 메모지처럼 붙는다.
+2026-12-25 0시(한국 시각)에 카운트다운 → 불꽃놀이 → 트리가 안 보이는 밤하늘에서 불꽃 하나하나가 메모가 된다(글은 불꽃 가운데, 자리는 무작위·겹치지 않음). 불꽃 그림은 `blender/fireworks.py`.
 
 ## 구조
 - `public/` 빌드 없는 정적 화면. `app.js` 하나에 전부 있고, 자리와 그림 크기는 `layout.json`(블렌더가 계산)에서 읽는다.
@@ -22,6 +22,7 @@
 - 그림 다시 만들기(장식은 종류별로 나눠 동시에 돌려도 된다):
   - `blender -b --factory-startup -P blender/items.py -- <폴더> 400 40 all gift,ball,bulb,star,paper`
   - `blender -b --factory-startup -P blender/scene.py -- <폴더> 3840 96`
+  - `blender -b --factory-startup -P blender/fireworks.py -- <장식 폴더>` (0시 불꽃 메모 그림)
   - `python blender/pack.py <장식 폴더> <배경 폴더>`
 
 ## 배포에 필요한 것
