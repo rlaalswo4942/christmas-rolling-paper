@@ -25,11 +25,11 @@ const seen = await (await call("GET", b)).text();
 assert.equal(JSON.parse(seen).letters[0].mine, false);
 assert.ok(!seen.includes("김민수") && !seen.includes(a.id));
 
-for (const bad of [{ ...ok, kind: "x" }, { ...ok, name: "  " }, { ...ok, name: "가".repeat(21) }, { ...ok, message: "가".repeat(501) }, { ...ok, message: 3 }, {}])
+for (const bad of [{ ...ok, kind: "x" }, { ...ok, kind: "bell" }, { ...ok, name: "  " }, { ...ok, name: "가".repeat(21) }, { ...ok, message: "가".repeat(501) }, { ...ok, message: 3 }, {}])
   for (const [m, id] of [["POST"], ["PUT", made.id]]) assert.equal((await call(m, a, bad, id)).status, 400);
 
 // 고치기는 본인만
-const edit = { kind: "bell", name: "산타", message: "고쳤어요" };
+const edit = { kind: "bulb", name: "산타", message: "고쳤어요" };
 assert.equal((await call("PUT", b, edit, made.id)).status, 403);
 assert.deepEqual(await list(a), [made]);
 assert.equal((await call("PUT", a, edit, made.id)).status, 200);

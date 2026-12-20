@@ -7,7 +7,7 @@
  */
 const { timingSafeEqual } = require("node:crypto");
 const { neon } = require("@neondatabase/serverless");
-const KINDS = ["gift", "ball", "bell", "bulb", "star"];
+const KINDS = ["gift", "ball", "bulb", "star"];
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const text = (v, max) => {
