@@ -49,6 +49,7 @@ h1 { margin: 0; font-size: clamp(25px, 3.6vw, 50px); line-height: 1.16; font-wei
 #clock b { font-size: clamp(19px, 2vw, 28px); line-height: 1.25; font-variant-numeric: tabular-nums; white-space: pre-line; display: block; }
 main > footer { position: absolute; inset: auto 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; }
 .side { text-align: right; max-width: 41%; text-shadow: 0 1px 10px rgb(10 10 30 / .8); }
+#replay { white-space: nowrap; }
 #status { margin: 2px 0 0; font-size: 15px; line-height: 1.4; }
 #me { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

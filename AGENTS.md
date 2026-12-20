@@ -19,6 +19,7 @@
 - `npm run dev` → http://localhost:8795 (끄면 지워지는 시험용 저장소)
 - `npm test` 저장 기능 시험
 - 주소 끝 `#preview` = 15초 뒤를 0시로 치고 미리 보기, `#admin=암호` = 편지 지우기 단추(서버의 `ADMIN_KEY`와 같아야 함)
+- 주소 끝 `?test` = 시험용. 예시 편지 14통, 서버를 부르지 않고 `public/demo.js`가 브라우저 안에서만 흉내 낸다. '불꽃놀이 보기'를 누르면 10부터 센다
 - 그림 다시 만들기(장식은 종류별로 나눠 동시에 돌려도 된다):
   - `blender -b --factory-startup -P blender/items.py -- <폴더> 400 40 all gift,ball,bulb,star,paper`
   - `blender -b --factory-startup -P blender/scene.py -- <폴더> 3840 96`
