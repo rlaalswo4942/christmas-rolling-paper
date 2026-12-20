@@ -8,7 +8,8 @@ const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tint = l => l.id % 3;
 const adminKey = () => new URLSearchParams(location.hash.slice(1)).get("admin"); // 관리자: 주소 끝에 #admin=암호
 
-let layout, letters = [], tree = 0, me = JSON.parse(localStorage.getItem("rolling-paper-me") || "null");
+const TEST = new URLSearchParams(location.search).has("test"), ME = TEST ? "rolling-paper-test" : "rolling-paper-me"; // 시험용: 주소 끝에 ?test
+let layout, letters = [], tree = 0, me = JSON.parse(localStorage.getItem(ME) || "null");
 
 /* ---------- 눈·반짝이·불꽃을 그리는 판 ---------- */
 function makeFx(canvas, flakes) {
@@ -47,11 +48,12 @@ const fx = makeFx($("#fx"), 90), fxOpen = makeFx($("#open canvas"), 0);
 /* ---------- 서버 ---------- */
 const API = location.hostname.endsWith(".github.io") ? "https://christmas-rolling-paper-api.vercel.app/api/" : "/api/";
 async function api(path, method = "GET", body, headers) {
+  if (TEST) return (await import("./demo.js")).default(path, method, body, me?.id);
   let r;
   try { r = await fetch(API + path, { method, headers: { "Content-Type": "application/json", ...(me && { "x-member": me.id }), ...headers }, body: body && JSON.stringify(body) }); }
   catch { throw new Error("인터넷 연결을 확인해 주세요."); }
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) { me = null; localStorage.removeItem("rolling-paper-me"); askName(); }
+  if (r.status === 401) { me = null; localStorage.removeItem(ME); askName(); }
   if (!r.ok) throw Object.assign(new Error(data.error || "잠시 문제가 생겼어요. 다시 눌러 주세요."), data);
   return data;
 }
@@ -106,7 +108,7 @@ function render(animate) {
 }
 function appear(el) { el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 1600); }
 function status() {
-  $("#status").textContent = offline ? "연결이 끊겼어요. 곧 다시 이어 볼게요." : !loaded ? "" : letters.length ? `편지 ${letters.length}통` : "아직 편지가 없어요. 첫 편지를 달아 주세요.";
+  $("#status").textContent = TEST ? `시험용(저장 안 됨) · 편지 ${letters.length}통` : offline ? "연결이 끊겼어요. 곧 다시 이어 볼게요." : !loaded ? "" : letters.length ? `편지 ${letters.length}통` : "아직 편지가 없어요. 첫 편지를 달아 주세요.";
   $("#mine").hidden = !letters.some(l => l.mine);
   $("#me").hidden = !me; $("#me").textContent = me ? `${me.name} 님` : "";
 }
@@ -139,7 +141,7 @@ $("#gate form").onsubmit = async e => {
   try {
     const name = $("#real").value, got = await api("login", "POST", { name, create: newName === name });
     if (got.id !== me?.id) { leaveEdit(); $("#write form").reset(); count(); letters = []; tree = 0; loaded = false; }
-    me = got; localStorage.setItem("rolling-paper-me", JSON.stringify(me)); $("#gate").close(); render(); load();
+    me = got; localStorage.setItem(ME, JSON.stringify(me)); $("#gate").close(); render(); load();
   } catch (err) {
     if (err.isNew) { newName = $("#real").value; $("#enter").textContent = "새로 시작하기"; $("#gate-error").textContent = `'${err.name}'은(는) 처음 온 이름이에요. 맞게 적었으면 '새로 시작하기'를 눌러 주세요.`; }
     else $("#gate-error").textContent = err.message;
@@ -319,14 +321,14 @@ $("#remove").onclick = async () => {
 /* ---------- 12월 25일 0시 ---------- */
 // 주소 끝에 #preview 를 붙이면 15초 뒤를 0시로 치고 미리 볼 수 있다
 const now = () => Date.now() + skew;
-const XMAS = location.hash.includes("preview") ? Date.now() + 15000 : Date.parse("2026-12-25T00:00:00+09:00");
+let XMAS = location.hash.includes("preview") ? Date.now() + 15000 : Date.parse("2026-12-25T00:00:00+09:00");
 let armed = null, shownCount = null, show = 0;
 function tick() {
   const left = XMAS - now(), s = Math.ceil(left / 1000);
   // 편지를 쓰는 중이거나 이름을 적는 중이면 다 쓸 때까지 기다린다
   const busy = $("#gate").open || $("#write").open;
   if (armed === null && loaded) armed = left > 0;
-  $("#clock").hidden = left <= 0; $("#replay").hidden = left > 0 || !loaded;
+  $("#clock").hidden = left <= 0; $("#replay").hidden = (left > 0 && !TEST) || !loaded;
   if (left > 0) {
     const d = Math.floor(s / 86400), p = n => String(n).padStart(2, "0");
     $("#clock b").textContent = (d ? d + "일 " : "") + `${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
@@ -433,7 +435,7 @@ async function finale() {
 }
 addEventListener("resize", () => { if (!$("#finale").hidden) spread(); });
 function endFinale() { show++; $("#finale").hidden = true; document.body.classList.remove("sky"); render(); }
-$("#back").onclick = endFinale; $("#replay").onclick = finale;
+$("#back").onclick = endFinale; $("#replay").onclick = TEST ? () => { XMAS = now() + 10900; armed = true; } : finale; // 시험용은 10부터 세는 것도 본다
 
 /* ---------- 시작 ---------- */
 (async () => {
