@@ -349,34 +349,62 @@ function rocket(x, y, c, n, sp, life) {
 const anyRocket = () => { const W = fx.w(), H = fx.h(); rocket(W * (.1 + Math.random() * .8), H * (.1 + Math.random() * .45), FIRE[Math.floor(Math.random() * 6)], W < 700 ? 80 : 120, Math.min(W, H) / 85, 46); };
 const later = (f, ms, id) => setTimeout(() => { if (id === show) f(); }, ms);
 
-// 불꽃 메모를 무작위로 흩는다: 이미 놓인 불꽃 옆 아무 방향에 조금 띄워 붙이므로 겹치지도, 멀어지지도 않는다
+// 불꽃 메모를 무작위로 흩는다: 아무 데나 뿌린 뒤 겹친 것끼리만 서로 밀어낸다. 줄이 생기지 않고, 넓이를 글 양에 맞춰 멀어지지도 않는다
+const rnd = (a, b) => a + Math.random() * (b - a);
 function scatter(sizes, W, H) {
-  const out = [], fits = sizes.reduce((s, r) => s + Math.PI * (r + 10) ** 2, 0) < W * H * .66, rnd = (a, b) => a + Math.random() * (b - a);
-  for (const r of sizes) {
-    let best = null, cost = Infinity;
-    if (!out.length) best = { x: fits ? W / 2 + rnd(-.1, .1) * W : rnd(r, W - r), y: 0, r };
-    for (let k = 0; out.length && (k < 500 || !best); k++) {
-      const o = out[out.length - 1 - Math.floor(Math.random() * Math.min(out.length, 24))], a = rnd(0, 6.283), d = o.r + r + rnd(14, 34), x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d;
-      if (x < r || x > W - r || (!fits && y < 0) || out.some(q => Math.hypot(q.x - x, q.y - y) < q.r + r + 14)) continue;
-      const c = (fits ? Math.hypot((x - W / 2) * H / W, y) : y + r * rnd(0, 1)) * (fits ? rnd(1, 1.3) : 1); // 다 들어가면 가운데로 모으고, 많으면 아래로 이어 간다
-      if (c < cost) { cost = c; best = { x, y, r }; }
+  const PAD = 3, big = 2 * Math.max(...sizes), need = sizes.reduce((s, r) => s + Math.PI * (r + PAD) ** 2, 0) / .7;
+  const s = Math.min(1, Math.sqrt(need / (W * H))), out = [];
+  let w = Math.min(W, Math.max(big, W * s)), h = Math.max(big, need / w);
+  for (const r of sizes) { // 세 곳만 찍어 보고 그중 빈 곳에: 뭉친 곳과 빈 곳이 섞인다
+    let best, far = -Infinity;
+    for (let k = 0; k < 3; k++) {
+      const x = rnd(r, w - r), y = rnd(r, h - r), d = Math.min(1e9, ...out.map(q => Math.hypot(q.x - x, q.y - y) - q.r - r));
+      if (d > far) { far = d; best = { x, y, r }; }
     }
     out.push(best);
   }
-  const top = Math.min(...out.map(q => q.y - q.r)), h = Math.max(...out.map(q => q.y + q.r)) - top, shift = Math.max(0, (H - h) / 2) - top;
-  for (const q of out) q.y += shift;
-  return { spots: out, height: Math.max(h, h > H ? 0 : H) };
+  const near = [...out]; // 위아래 차례로 세워 가까운 것끼리만 본다
+  for (let k = 1, hit = true; hit && k < 4000; k++) {
+    hit = false; near.sort((a, b) => a.y - b.y);
+    for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+      const a = near[i], b = near[j], dy = b.y - a.y, min = a.r + b.r + 2 * PAD;
+      if (dy > big * 1.5) break;
+      const dx = b.x - a.x, d = Math.hypot(dx, dy) || 1, o = min - d;
+      if (o <= 0) continue;
+      if (o > 1) hit = true;
+      const m = o / d * .51; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m;
+    }
+    for (const q of out) { q.x = Math.min(w - q.r, Math.max(q.r, q.x)); q.y = Math.min(h - q.r, Math.max(q.r, q.y)); }
+    if (k % 40 === 0) { h *= 1.01; w = Math.min(W, w * 1.01); for (const q of out) q.y *= 1.01; } // 안 풀리면 자리를 조금 넓힌다
+  }
+  const top = Math.min(...out.map(q => q.y - q.r)), tall = Math.max(...out.map(q => q.y + q.r)) - top;
+  for (const q of out) { q.x += (W - w) / 2; q.y += Math.max(0, (H - tall) / 2) - top; }
+  return { spots: out, height: Math.max(tall, H) };
 }
 const wall = $("#wall"), sky = $("#sky");
 function spread() { // 화면 크기에 맞춰 불꽃 메모 자리를 정한다
-  const W = sky.clientWidth, H = wall.clientHeight - 56, memos = [...sky.children], big = Math.min(126, Math.max(82, W * .228));
+  const W = sky.clientWidth, H = wall.clientHeight - 56, memos = [...sky.children], big = Math.min(122, Math.max(82, W * .222));
   if (!memos.length) return [];
-  const fit = Math.sqrt(W * H * .56 / memos.length / Math.PI) / .92 - 10, R = fit < big * .78 ? big : Math.min(big, fit); // 조금만 넘칠 때는 살짝 줄여 한 화면에 담는다
-  const { spots, height } = scatter(memos.map(b => R * (.8 + .2 * Math.min(1, b.textContent.length / 60))), W, H);
+  const fit = Math.sqrt(W * H * .66 / memos.length / Math.PI) - 8, R = fit < big * .78 ? big : Math.min(big, fit); // 조금만 넘칠 때는 살짝 줄여 한 화면에 담는다
+  const { spots, height } = scatter(memos.map(b => R * (.72 + .33 * Math.min(1, b.textContent.length / 70) + .5 * Math.random() ** 2)), W, H);
   sky.style.height = height + "px";
-  memos.forEach((b, i) => { const { x, y, r } = spots[i]; Object.assign(b.style, { left: x - r + "px", top: y - r + "px", width: 2 * r + "px", height: 2 * r + "px" }); });
+  memos.forEach((b, i) => {
+    const { x, y, r } = spots[i]; Object.assign(b.style, { left: x - r + "px", top: y - r + "px", width: 2 * r + "px", height: 2 * r + "px", rotate: rnd(-26, 26) + "deg" });
+    b.style.setProperty("--k", Math.min(1.3, Math.max(.82, r / big)));
+  });
   return spots;
 }
+// 마우스로 잡고 끌면 하늘이 움직인다(휴대폰은 원래 손가락으로 밀린다)
+let drag = null;
+wall.addEventListener("pointerdown", e => { drag = e.pointerType === "mouse" && e.button === 0 ? { y: e.clientY, top: wall.scrollTop, moved: false } : null; });
+addEventListener("pointermove", e => {
+  if (!drag) return;
+  if (!drag.moved && Math.abs(e.clientY - drag.y) < 6) return;
+  drag.moved = true; follow = false; wall.classList.add("drag"); wall.scrollTop = drag.top + drag.y - e.clientY;
+});
+for (const t of ["pointerup", "pointercancel", "blur"]) addEventListener(t, () => { wall.classList.remove("drag"); const moved = drag?.moved; drag = null; if (moved) { dragged = true; setTimeout(() => dragged = false); } });
+wall.addEventListener("click", e => { if (dragged) { e.stopPropagation(); e.preventDefault(); } }, true); // 끌다가 놓은 것은 누른 것이 아니다
+let dragged = false, follow = true;
 async function finale() {
   const id = ++show; FIRE.forEach((_, i) => new Image().src = `img/fire${i}.webp`);
   await load(); if (id !== show) return;
@@ -392,14 +420,15 @@ async function finale() {
     b.onclick = () => { follow = false; openLetter(letters.find(q => q.id === l.id) || l, b); };
     sky.append(b);
   });
-  const spots = spread(); let follow = true; wall.onwheel = wall.ontouchstart = () => follow = false;
-  [...sky.children].forEach((b, i) => later(() => {
-    const { y } = spots[i], to = Math.max(0, Math.min(wall.scrollHeight - wall.clientHeight, y - wall.clientHeight * .6));
+  const spots = spread(), order = spots.map((q, i) => [q.y + rnd(0, 320), i]).sort((a, b) => a[0] - b[0]).map(q => q[1]); follow = true; wall.onwheel = wall.ontouchstart = () => follow = false;
+  const memos = [...sky.children];
+  order.forEach((i, nth) => later(() => { // 위에서부터 뒤죽박죽 터진다
+    const b = memos[i], { y } = spots[i], to = Math.max(0, Math.min(wall.scrollHeight - wall.clientHeight, y - wall.clientHeight * .6));
     if (follow) wall.scrollTo({ top: to, behavior });
     if (!CALM && !document.hidden) { const w = wall.getBoundingClientRect(), s = sky.getBoundingClientRect(); rocket(s.x + b.offsetLeft + b.offsetWidth / 2, w.y + b.offsetTop + b.offsetHeight / 2 - (follow ? to : wall.scrollTop), FIRE[letters[i] ? letters[i].id % 6 : 0], 46, b.offsetWidth / 52, 38); }
     later(() => b.classList.add("lit"), CALM ? 0 : 650, id); // 불꽃이 터지는 순간 메모가 켜진다
-    if (i === spots.length - 1) later(() => follow && wall.scrollTo({ top: 0, behavior }), 2600, id);
-  }, CALM ? 0 : 4400 + i * gap, id));
+    if (nth === spots.length - 1) later(() => follow && wall.scrollTo({ top: 0, behavior }), 2600, id);
+  }, CALM ? 0 : 4400 + nth * gap, id));
 }
 addEventListener("resize", () => { if (!$("#finale").hidden) spread(); });
 function endFinale() { show++; $("#finale").hidden = true; document.body.classList.remove("sky"); render(); }
