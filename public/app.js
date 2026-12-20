@@ -8,7 +8,7 @@ const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tint = l => l.id % 3;
 const adminKey = () => new URLSearchParams(location.hash.slice(1)).get("admin"); // 관리자: 주소 끝에 #admin=암호
 
-let layout, letters = [], tree = 0, me = JSON.parse(localStorage.getItem("me") || "null");
+let layout, letters = [], tree = 0, me = JSON.parse(localStorage.getItem("rolling-paper-me") || "null");
 
 /* ---------- 눈·반짝이·불꽃을 그리는 판 ---------- */
 function makeFx(canvas, flakes) {
@@ -45,12 +45,13 @@ function makeFx(canvas, flakes) {
 const fx = makeFx($("#fx"), 90), fxOpen = makeFx($("#open canvas"), 0);
 
 /* ---------- 서버 ---------- */
+const API = location.hostname.endsWith(".github.io") ? "https://christmas-rolling-paper-api.vercel.app/api/" : "/api/";
 async function api(path, method = "GET", body, headers) {
   let r;
-  try { r = await fetch("/api/" + path, { method, headers: { "Content-Type": "application/json", ...(me && { "x-member": me.id }), ...headers }, body: body && JSON.stringify(body) }); }
+  try { r = await fetch(API + path, { method, headers: { "Content-Type": "application/json", ...(me && { "x-member": me.id }), ...headers }, body: body && JSON.stringify(body) }); }
   catch { throw new Error("인터넷 연결을 확인해 주세요."); }
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) { me = null; localStorage.removeItem("me"); askName(); }
+  if (r.status === 401) { me = null; localStorage.removeItem("rolling-paper-me"); askName(); }
   if (!r.ok) throw Object.assign(new Error(data.error || "잠시 문제가 생겼어요. 다시 눌러 주세요."), data);
   return data;
 }
@@ -138,7 +139,7 @@ $("#gate form").onsubmit = async e => {
   try {
     const name = $("#real").value, got = await api("login", "POST", { name, create: newName === name });
     if (got.id !== me?.id) { leaveEdit(); $("#write form").reset(); count(); letters = []; tree = 0; loaded = false; }
-    me = got; localStorage.setItem("me", JSON.stringify(me)); $("#gate").close(); render(); load();
+    me = got; localStorage.setItem("rolling-paper-me", JSON.stringify(me)); $("#gate").close(); render(); load();
   } catch (err) {
     if (err.isNew) { newName = $("#real").value; $("#enter").textContent = "새로 시작하기"; $("#gate-error").textContent = `'${err.name}'은(는) 처음 온 이름이에요. 맞게 적었으면 '새로 시작하기'를 눌러 주세요.`; }
     else $("#gate-error").textContent = err.message;

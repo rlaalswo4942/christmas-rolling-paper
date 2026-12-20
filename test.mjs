@@ -20,6 +20,9 @@ assert.equal((await call("POST", null, ok)).status, 401);
 const made = await (await call("POST", a, ok)).json();
 assert.deepEqual(await list(a), [made]); assert.equal(made.name, "루돌프"); assert.equal(made.mine, true);
 
+// GitHub Pages 화면에서 부르기 전에 브라우저가 먼저 묻는 요청
+for (const u of [U, B + "login"]) { const r = await fetch(u, { method: "OPTIONS" }); assert.equal(r.status, 204); assert.equal(r.headers.get("access-control-allow-origin"), "https://rlaalswo4942.github.io"); }
+
 // 남에게는 본명도 아이디도 가지 않는다
 const seen = await (await call("GET", b)).text();
 assert.equal(JSON.parse(seen).letters[0].mine, false);

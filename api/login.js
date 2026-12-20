@@ -2,9 +2,11 @@
  * 처음 보는 이름이면 404 { isNew: true }, create: true 로 다시 보내면 새로 만든다(오타로 새 사람이 생기는 것을 막음)
  * shortcut: 이름만 알면 그 사람으로 들어갈 수 있다, 사칭이 걱정되면 비밀번호 칸을 추가 */
 const { neon } = require("@neondatabase/serverless");
+const cors = require("./_cors.js");
 
 const make = sql => async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  if (cors(req, res)) return;
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
   try {
     const raw = (req.body || {}).name;

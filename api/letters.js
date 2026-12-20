@@ -7,6 +7,7 @@
  */
 const { timingSafeEqual } = require("node:crypto");
 const { neon } = require("@neondatabase/serverless");
+const cors = require("./_cors.js");
 const KINDS = ["gift", "ball", "bulb", "star"];
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -21,6 +22,7 @@ const isAdmin = key => {
 
 const make = sql => async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  if (cors(req, res)) return;
   try {
     const me = String(req.headers["x-member"] || "").toLowerCase();
     if (!UUID.test(me) || !(await sql`SELECT 1 FROM members WHERE id = ${me}`).length) return res.status(401).json({ error: "이름을 다시 적고 들어와 주세요." });

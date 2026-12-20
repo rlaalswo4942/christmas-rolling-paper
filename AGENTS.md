@@ -25,5 +25,8 @@
   - `blender -b --factory-startup -P blender/fireworks.py -- <장식 폴더>` (0시 불꽃 메모 그림)
   - `python blender/pack.py <장식 폴더> <배경 폴더>`
 
-## 배포에 필요한 것
-Vercel 환경 변수 `DATABASE_URL`(Neon), `ADMIN_KEY`. 처음 한 번 `schema.sql`을 실행한다.
+## 배포 (2026-12-20 공개)
+- 화면: GitHub Pages https://rlaalswo4942.github.io/christmas-rolling-paper/ ← `gh-pages` 가지(=`public/` 폴더). 올리기: `git subtree push --prefix public origin gh-pages`
+- 저장: Vercel `christmas-rolling-paper-api`(싱가포르) + Neon `christmas-rolling-paper`. 올리기: `vercel deploy --prod`
+- 화면은 주소가 `.github.io`로 끝나면 Vercel 주소로, 내 PC면 `/api/`로 부탁한다. 다른 주소로 옮기면 `api/_cors.js`와 `app.js`의 `API`를 같이 고친다.
+- 환경 변수 `DATABASE_URL`, `ADMIN_KEY`는 Vercel과 이 PC의 `.env`(저장소에 안 올라감)에 있다. 표는 처음 한 번 `schema.sql`로 만들었다.

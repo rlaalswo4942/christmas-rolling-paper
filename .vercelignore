@@ -1,5 +1,7 @@
 blender
+public
 dev.mjs
 test.mjs
 schema.sql
+AGENTS.md
 .env*
