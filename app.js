@@ -3,7 +3,6 @@ const $ = s => document.querySelector(s);
 const LABEL = { gift: "선물상자", ball: "유리구슬", bulb: "전구", star: "별" };
 // 트리 두 가지: 세로 화면은 tall, 가로 화면은 wide. index.html의 <source>와 같은 조건이어야 한다
 const TALL = matchMedia("(max-aspect-ratio: 1/1)"), VIEW = () => TALL.matches ? "tall" : "wide";
-const HEIGHT = { wide: { gift: 9, ball: 6.7, bulb: 7.2, star: 6.5 }, tall: { gift: 7.6, ball: 6.3, bulb: 6.7, star: 6.1 } }; // 배경 세로 길이의 몇 %
 const GLOW = { bulb: ["#ffb02e", "#ff4038", "#3fe07a"], star: ["#ffc23d", "#a9ccff", "#ff6a86"], gift: ["#ffb84d", "#ffb84d", "#ffb84d"], ball: ["#ffb84d", "#ffb84d", "#ffb84d"] };
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tint = l => l.id % 3;
@@ -75,16 +74,7 @@ let loaded = false, offline = false, skew = 0, changed = 0;
 const ready = new Map(); // 여는 그림을 미리 받아 둔다: 눌렀을 때 기다리지 않게
 const sheetOf = l => { const src = `img/${l.kind}${tint(l)}-open.webp`; if (!ready.has(src)) ready.set(src, Object.assign(new Image(), { src })); return ready.get(src); };
 const shown = new Map(); // 편지 id → 트리에 걸린 버튼
-const spotsOf = new Map(); // "화면·구역·몇 번째 트리" → 자리들
-function spots(z, no) {
-  const v = VIEW(), key = v + z + no;
-  if (!spotsOf.has(key)) {
-    const kinds = z === "ground" ? ["gift"] : ["ball", "bulb", "star"], h = k => HEIGHT[v][k] / 100, w = k => { const [x0, y0, x1, y1] = layout.bbox[k]; return h(k) * (x1 - x0) / (y1 - y0); };
-    const GAP = .013; // 장식끼리 적어도 이만큼 띄운다(세로 길이의 비율). 아래 씨앗 25은 첫 트리가 가장 고르게 나와서 골랐다. 바꾸면 모든 장식의 자리가 바뀐다
-    spotsOf.set(key, randomSpots(areaOf(layout.slots[v], v, z), [Math.max(...kinds.map(w)) + GAP, Math.max(...kinds.map(h)) + GAP], 25 + no * 97 + (z === "ground" ? 7 : 0)));
-  }
-  return spotsOf.get(key);
-}
+const spots = (z, no) => { const T = layout.spots[VIEW()]; return T[no % T.length][z]; }; // 미리 뽑아 둔 자리(tools/spots.mjs). 트리마다 다르고, 다 쓰면 처음 것부터 다시 쓴다
 function place() {
   const n = {}, out = new Map();
   for (const l of letters) {
@@ -112,7 +102,7 @@ function render(animate) {
       shown.set(l.id, el); $("#items").append(el);
     }
     el.setAttribute("aria-label", `${l.name}의 편지, ${LABEL[l.kind]}`);
-    Object.assign(el.style, { left: 50 + p.x * 3 / 8 * 100 + "%", top: p.y * 100 + "%", height: HEIGHT[VIEW()][l.kind] + "%", zIndex: Math.round(p.y * 1000) });
+    Object.assign(el.style, { left: 50 + p.x * 3 / 8 * 100 + "%", top: p.y * 100 + "%", height: layout.size[VIEW()][l.kind] + "%", zIndex: Math.round(p.y * 1000) });
   }
   $("#prev").hidden = tree === 0; $("#next").hidden = tree >= trees - 1;
   status();
@@ -459,7 +449,7 @@ $("#back").onclick = endFinale; $("#replay").onclick = TEST ? () => { XMAS = now
 
 /* ---------- 시작 ---------- */
 (async () => {
-  layout = await (await fetch("layout.json?v=2")).json();
+  layout = await (await fetch("layout.json?v=3")).json();
   count(); status();
   if (me) load(); else askName();
   tick(); setInterval(tick, 200);
