@@ -10,7 +10,7 @@ const tint = l => l.id % 3;
 const adminKey = () => new URLSearchParams(location.hash.slice(1)).get("admin"); // 관리자: 주소 끝에 #admin=암호
 
 const TEST = new URLSearchParams(location.search).has("test"), ME = TEST ? "rolling-paper-test" : "rolling-paper-me"; // 시험용: 주소 끝에 ?test
-let layout, order, letters = [], tree = 0, me = JSON.parse(localStorage.getItem(ME) || "null");
+let layout, letters = [], tree = 0, me = JSON.parse(localStorage.getItem(ME) || "null");
 
 /* ---------- 눈·반짝이·불꽃을 그리는 판 ---------- */
 function makeFx(canvas, flakes) {
@@ -75,11 +75,23 @@ let loaded = false, offline = false, skew = 0, changed = 0;
 const ready = new Map(); // 여는 그림을 미리 받아 둔다: 눌렀을 때 기다리지 않게
 const sheetOf = l => { const src = `img/${l.kind}${tint(l)}-open.webp`; if (!ready.has(src)) ready.set(src, Object.assign(new Image(), { src })); return ready.get(src); };
 const shown = new Map(); // 편지 id → 트리에 걸린 버튼
+const spotsOf = new Map(); // "화면·구역·몇 번째 트리" → 자리들
+function spots(z, no) {
+  const v = VIEW(), key = v + z + no;
+  if (!spotsOf.has(key)) {
+    const kinds = z === "ground" ? ["gift"] : ["ball", "bulb", "star"], h = k => HEIGHT[v][k] / 100, w = k => { const [x0, y0, x1, y1] = layout.bbox[k]; return h(k) * (x1 - x0) / (y1 - y0); };
+    const GAP = .013; // 장식끼리 적어도 이만큼 띄운다(세로 길이의 비율). 아래 씨앗 25은 첫 트리가 가장 고르게 나와서 골랐다. 바꾸면 모든 장식의 자리가 바뀐다
+    spotsOf.set(key, randomSpots(areaOf(layout.slots[v], v, z), [Math.max(...kinds.map(w)) + GAP, Math.max(...kinds.map(h)) + GAP], 25 + no * 97 + (z === "ground" ? 7 : 0)));
+  }
+  return spotsOf.get(key);
+}
 function place() {
-  const n = {}, out = new Map(), S = order[VIEW()];
+  const n = {}, out = new Map();
   for (const l of letters) {
-    const z = l.kind === "gift" ? "ground" : "tree", i = n[z] = (n[z] ?? -1) + 1, [x, y] = S[z][i % S[z].length]; // 선물은 바닥, 나머지는 트리 전체를 같이 쓴다
-    out.set(l.id, { tree: Math.floor(i / S[z].length), x, y });
+    const z = l.kind === "gift" ? "ground" : "tree", q = n[z] ??= { no: 0, i: 0 }; // 선물은 바닥, 나머지는 트리 전체를 같이 쓴다
+    if (q.i >= spots(z, q.no).length) { q.no++; q.i = 0; } // 다 차면 다음 트리로
+    const [x, y] = spots(z, q.no)[q.i++];
+    out.set(l.id, { tree: q.no, x, y });
   }
   return out;
 }
@@ -448,7 +460,6 @@ $("#back").onclick = endFinale; $("#replay").onclick = TEST ? () => { XMAS = now
 /* ---------- 시작 ---------- */
 (async () => {
   layout = await (await fetch("layout.json?v=2")).json();
-  order = Object.fromEntries(Object.entries(layout.slots).map(([v, s]) => [v, { tree: evenOrder([...s.light, ...s.ornament]), ground: evenOrder(s.gift) }]));
   count(); status();
   if (me) load(); else askName();
   tick(); setInterval(tick, 200);
