@@ -7,7 +7,7 @@
 - `public/` 빌드 없는 정적 화면. `app.js` 하나에 전부 있고, 자리와 그림 크기는 `layout.json`(블렌더가 계산)에서 읽는다.
 - `api/login.js` 이름 → 고유 아이디, `api/letters.js` 편지 목록·쓰기·고치기·지우기. Vercel 함수 + Neon Postgres, 표는 `schema.sql`.
 - 트리는 두 가지다: 세로 화면(폭 ≤ 높이)은 `tall`, 가로 화면은 `wide`. 그림(`scene.webp`=wide, `scene-t.webp`=tall, `scene-m.webp`=tall의 가운데, 휴대폰용)과 자리(`layout.json`의 `slots.tall/wide`)가 짝이다. 다 차면 다음 트리로 넘어간다.
-- `public/spots.js` 장식이 달리는 차례(사용자 결정 12-23): 보이지 않는 3×3 칸으로 나눠 가장 빈 칸부터, 좌우 차이는 하나까지. 구슬·전구·별은 트리 전체를 같이 쓰고 선물만 바닥에 놓인다. 종류마다 구역을 나누면 한 종류가 많을 때 몰린다.
+- `public/spots.js` 장식 자리(사용자 결정 12-23): 보이지 않는 칸으로 나누고 칸마다 1~3개를 칸 안 **아무 데나** 겹치지 않게 뿌린다. 빈 칸부터 채우고 좌우를 맞춘다. 씨앗이 정해져 있어 모두에게 같은 자리로 보이고, 먼저 달린 장식은 안 움직인다. 구슬·전구·별은 트리 전체를 같이 쓰고 선물만 바닥에 놓인다. `layout.json`의 `slots`는 이제 트리 테두리를 재는 데만 쓴다.
 - `blender/` 배경(`scene.py`)·장식(`items.py`)을 만드는 코드와 `.blend`(지금 트리는 `tree_wide.blend`·`tree_tall.blend`, `tree_scene.blend`는 12-20 옛 트리). 36장면짜리 그림을 `pack.py`로 묶는다.
 
 ## 규칙
