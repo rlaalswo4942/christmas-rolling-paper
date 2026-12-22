@@ -1,4 +1,5 @@
 # 렌더 결과를 사이트 그림으로 묶기: python pack.py <렌더 폴더(장식)> <렌더 폴더(배경)>
+# 배경만 새로 뽑았으면 장식 폴더 자리에 - 를 쓴다
 import sys, json, os
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
@@ -23,8 +24,7 @@ def fire(src):
         g = g.resize((560, 560), Image.LANCZOS); rgb = ImageColor.getrgb(col)
         ch = [g.point(lambda v, c=c: int(c+(255-c)*max(0, min(1, .85*(v-185)/70)))) for c in rgb]
         Image.merge('RGBA', (*ch, g)).save(f'{OUT}/img/fire{i}.webp', quality=82, method=6)
-if __name__ == '__main__':
-    items, scene = sys.argv[1:3]
+def pack_items(items):
     fire(items)
     bbox = {}
     with ProcessPoolExecutor(8) as ex:
@@ -38,8 +38,10 @@ if __name__ == '__main__':
     rib = [Image.open(f'{items}/ribbon_{f:02d}.png') for f in range(15)]; w = rib[0].width; sheet = Image.new('RGBA', (w*5, w*3))
     for f, a in enumerate(rib): sheet.paste(a, (w*(f % 5), w*(f//5)))
     sheet.save(f'{OUT}/img/ribbon.webp', quality=82, method=6)
-    im = Image.open(scene+'/scene.png').convert('RGB'); w, h = im.size
-    im.save(OUT+'/img/scene.webp', quality=84, method=6)
-    m = int(h*.6); im.crop(((w-m)//2, 0, (w+m)//2, h)).save(OUT+'/img/scene-m.webp', quality=84, method=6)
-    slots = json.load(open(scene+'/slots.json')); json.dump({'slots': slots, 'bbox': bbox, 'paper': paper}, open(OUT+'/layout.json', 'w'))
-    print('하늘 맨 위 색', '#%02x%02x%02x' % im.resize((1, h)).getpixel((0, 0)), im.size)
+    return bbox, paper
+if __name__ == '__main__':
+    items, scene = sys.argv[1:3]; old = json.load(open(OUT+'/layout.json')); bbox, paper = old['bbox'], old['paper']
+    if items != '-': bbox, paper = pack_items(items)
+    wide, tall = (Image.open(f'{scene}/{v}.png').convert('RGB') for v in ('wide', 'tall')); w, h = tall.size; m = int(h*.6)
+    for name, im in (('scene', wide), ('scene-t', tall), ('scene-m', tall.crop(((w-m)//2, 0, (w+m)//2, h)))): im.save(f'{OUT}/img/{name}.webp', quality=84, method=6)  # -m은 -t의 가운데(휴대폰)
+    json.dump({'slots': {v: json.load(open(f'{scene}/{v}.json')) for v in ('wide', 'tall')}, 'bbox': bbox, 'paper': paper}, open(OUT+'/layout.json', 'w'))

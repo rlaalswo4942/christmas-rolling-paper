@@ -1,13 +1,15 @@
 # 배경+트리 렌더와 장식 자리(slots.json) 만들기
-# blender -b --factory-startup -P scene.py -- <출력폴더> <가로픽셀> <샘플>
+# blender -b --factory-startup -P scene.py -- <출력폴더> <wide|tall> <세로픽셀> <샘플>
+# wide = PC·가로 화면(8:3), tall = 휴대폰·태블릿 세로 화면(1:1). 트리 모양과 자리가 서로 다르다
 import bpy, math, random, sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from mathutils import Vector, Matrix
 from bpy_extras.object_utils import world_to_camera_view
-out, W, SPP = sys.argv[-3], int(sys.argv[-2]), int(sys.argv[-1])
+out, VIEW, PH, SPP = sys.argv[-4], sys.argv[-3], int(sys.argv[-2]), int(sys.argv[-1])
+ASPECT = {'wide': 8/3, 'tall': 1}[VIEW]
 random.seed(7)
-s = reset(W, W*15//32, SPP, False)  # 32:15, 넓은 창에서도 위아래가 잘리지 않게
+s = reset(round(PH*ASPECT), PH, SPP, False)
 FOG = (.150, .085, .135)
 
 # ---- 하늘: 지평선은 노을빛, 위는 짙은 청록
@@ -82,17 +84,26 @@ def branch(seed, m):
             mid = a.lerp(b, .5); twig(mid, mid+Vector((ln*.38, sg*ln*.08, 0)), 280)
     me = bpy.data.meshes.new('branch'); me.from_pydata([tuple(v) for v in V], [], F); me.materials.append(m); return me
 
-H0, TOP, RB = .55, 6.15, 1.95
-def radius(z): return RB*max(0, (TOP+.10-z)/(TOP+.10-H0))**.82
+# 트리 모양: 맨 아래 높이, 꼭대기, 아래 반지름, 배부른 정도(작을수록 위쪽도 넓다)
+BG = (.55, 6.15, 1.95, .82)
+MAIN = {'wide': (.75, 6.85, 3.15, .80), 'tall': (.75, 6.85, 2.35, .74)}[VIEW]
+# 장식 줄: (높이, 개수, 겉면에서 쓰는 폭). 위 세 줄은 전구·별, 아래는 구슬
+LIGHT = {'wide': ((5.85, 2, .86), (4.95, 3, .86), (4.05, 4, .88)), 'tall': ((5.70, 2, .84), (4.85, 3, .92), (4.00, 3, .86))}[VIEW]
+ORN = {'wide': ((3.15, 4, .84), (2.30, 5, .86), (1.45, 5, .88)), 'tall': ((3.12, 3, .84), (2.24, 4, .88), (1.40, 4, .86))}[VIEW]
+# 선물: (화면 앞쪽으로 나온 거리, 가로 자리들). 앞줄은 가운데 단추 자리를 비운다
+GIFT = {'wide': ((-3.3, (-1.80, -.60, .60, 1.80)), (-5.2, (-3.4, -2.48, 2.48, 3.4))), 'tall': ((-1.95, (-1.5, -.5, .5, 1.5)), (-5.0, (-1.40, 1.40)))}[VIEW]
+def radius(z, shape=MAIN):
+    h0, top, rb, p = shape; return rb*max(0, (top+.10-z)/(top+.10-h0))**p
 
-def fir(m, seed):
+def fir(m, seed, shape):
     """트리 한 그루를 컬렉션으로"""
+    H0, TOP = shape[:2]
     col = bpy.data.collections.new('fir%d' % seed); rnd = random.Random(seed)
     kinds = [branch(seed*10+i, m) for i in range(4)]
     def put(o): col.objects.link(o)
     z = H0
     while z < TOP-.05:
-        r = radius(z); n = int(7+r*9)
+        r = radius(z, shape); n = int(7+r*9)
         for layer in (1, .66):
             off = rnd.random()*6.28
             for i in range(n):
@@ -103,8 +114,8 @@ def fir(m, seed):
         z += .135+.05*(1-(z-H0)/(TOP-H0))
     tr = lathe('trunk', [(.17, -.1), (.13, 1), (.02, TOP)], BARK, 12); bpy.context.scene.collection.objects.unlink(tr); put(tr)
     return col
-main = fir(NEED, 1); s.collection.children.link(main)
-bgs = [fir(NEED_BG, i) for i in (2, 3)]
+main = fir(NEED, 1, MAIN); TOP = MAIN[1]; s.collection.children.link(main)
+bgs = [fir(NEED_BG, i, BG) for i in (2, 3)]
 
 # ---- 눈밭
 def gz(x, y):
@@ -164,22 +175,26 @@ bpy.context.view_layer.update()
 
 # ---- 장식 자리: 트리 겉면의 점을 카메라로 비춘 화면 좌표(세로 길이를 1로 본 값)
 def proj(p):
-    v = world_to_camera_view(s, cam, Vector(p)); return [round((v.x-.5)*32/15, 4), round(1-v.y, 4)]
+    v = world_to_camera_view(s, cam, Vector(p)); return [round((v.x-.5)*ASPECT, 4), round(1-v.y, 4)]
 def row(z, k, dz=0, f=.80):
     r = radius(z); o = []
     for i in range(k):
         u = 0 if k == 1 else (2*i/(k-1)-1); x = u*r*f
         o.append((x, -math.sqrt(max(.02, r*r-x*x))-.04, z-dz*(1-u*u)))
     return o
-light = [p for z, k in ((5.36, 2), (4.90, 3), (4.40, 4)) for p in row(z, k, .10, .86)]
-orn = [p for z, k in ((3.80, 3), (3.22, 4), (2.62, 4), (2.00, 5), (1.36, 5)) for p in row(z, k, .06)]
-gift = [(-1.05+.70*i, -2.0, gz(0, 2)) for i in range(4)]+[(-1.50+.75*i, -3.2, gz(0, 3.2)) for i in range(5)]
-json.dump({'light': [proj(p) for p in light], 'ornament': [proj(p) for p in orn], 'gift': [proj(p) for p in gift]}, open(os.path.join(out, 'slots.json'), 'w'))
+def spread(P):
+    """편지가 적을 때도 고루 퍼지게, 이미 쓴 자리에서 가장 먼 자리부터 차례를 매긴다"""
+    P = P[:]; o = [P.pop(len(P)//2)]
+    while P: o.append(P.pop(max(range(len(P)), key=lambda i: min(math.dist(P[i], q) for q in o))))
+    return o
+light = [p for z, k, f in LIGHT for p in row(z, k, .10, f)]
+orn = [p for z, k, f in ORN for p in row(z, k, .06, f)]
+gift = [(x, y, gz(0, -y)) for y, xs in GIFT for x in xs]
+json.dump({k: spread([proj(p) for p in v]) for k, v in (('light', light), ('ornament', orn), ('gift', gift))}, open(os.path.join(out, VIEW+'.json'), 'w'))
 
 # 전구를 거는 전선: 같은 줄의 자리를 늘어진 곡선으로 잇는다
 WIRE = mat('wire', (.50, .32, .10), .35, 1)
-i = 0
-for z, k in ((5.36, 2), (4.90, 3), (4.40, 4)):
+for z, k, _ in LIGHT:
     r = radius(z)*1.02; c = bpy.data.curves.new('wire', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = .011
     sp = c.splines.new('POLY'); P = []
     for q in range(49):
@@ -188,5 +203,5 @@ for z, k in ((5.36, 2), (4.90, 3), (4.40, 4)):
     for pt, p in zip(sp.points, P): pt.co = (*p, 1)
     c.materials.append(WIRE); s.collection.objects.link(bpy.data.objects.new('wire', c))
 
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tree_scene.blend'))
-s.render.filepath = os.path.join(out, 'scene.png'); bpy.ops.render.render(write_still=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), f'tree_{VIEW}.blend'))
+s.render.filepath = os.path.join(out, VIEW+'.png'); bpy.ops.render.render(write_still=True)

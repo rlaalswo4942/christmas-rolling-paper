@@ -11,31 +11,32 @@ const PC = matchMedia("(min-width: 1000px) and (pointer: fine)");
 const setView = () => document.documentElement.dataset.view = PC.matches ? "pc" : "mobile";
 setView(); PC.addEventListener("change", setView);
 </script>
+<!-- ?v= : 그림·코드를 바꿔 올릴 때 숫자를 올린다(app.js의 layout.json도). 옛 파일과 새 파일이 섞이지 않게 -->
 <title>크리스마스 롤링페이퍼</title>
 <meta name="description" content="트리에 편지를 달아 주세요. 12월 25일 0시에 모두 함께 열어 봐요.">
 <link rel="icon" href="img/star0.webp">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=Nanum+Pen+Script&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main>
   <div id="world">
     <picture>
-      <source media="(max-aspect-ratio: 3/5)" srcset="img/scene-m.webp">
-      <img src="img/scene.webp" alt="눈 덮인 숲속의 크리스마스트리">
+      <source media="(max-aspect-ratio: 3/5)" srcset="img/scene-m.webp?v=2">
+      <source media="(max-aspect-ratio: 1/1)" srcset="img/scene-t.webp?v=2">
+      <img src="img/scene.webp?v=2" alt="눈 덮인 숲속의 크리스마스트리">
     </picture>
     <div id="items"></div>
   </div>
   <canvas id="fx"></canvas>
 
   <header>
-    <div><h1>크리스마스<br>롤링페이퍼</h1><button id="me" class="text" hidden></button></div>
+    <div><h1>크리스마스<br>롤링페이퍼</h1><button id="me" class="text" hidden></button><br><button id="mine" class="text" hidden></button></div>
     <div class="side">
       <div id="clock"><small>크리스마스까지</small><b></b></div>
       <button id="replay" class="quiet" hidden>불꽃놀이 보기</button>
       <p id="status" role="status"></p>
-      <button id="mine" class="text" hidden>내 편지 찾기</button>
     </div>
   </header>
 
@@ -65,6 +66,13 @@ setView(); PC.addEventListener("change", setView);
   </form>
 </dialog>
 
+<dialog id="mylist" aria-labelledby="mylist-title">
+  <div>
+    <header><h2 id="mylist-title">내가 쓴 편지</h2><button id="mylist-close" class="quiet">닫기</button></header>
+    <ul></ul>
+  </div>
+</dialog>
+
 <dialog id="write" aria-labelledby="write-title">
   <form>
     <h2 id="write-title">트리에 편지 달기</h2>
@@ -87,6 +95,6 @@ setView(); PC.addEventListener("change", setView);
   <article id="letter" class="page" tabindex="-1"><p></p><footer></footer></article>
   <div class="bar"><button id="remove" class="quiet" hidden>지우기</button><button id="edit" hidden>고치기</button><button id="close" class="quiet">닫기</button></div>
 </dialog>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
