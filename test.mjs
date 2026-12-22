@@ -12,14 +12,14 @@ assert.equal((await (await login("김민수", true)).json()).id, a.id);
 assert.notEqual(a.id, b.id);
 for (const bad of ["  ", "가".repeat(21), 3, undefined]) assert.equal((await login(bad, true)).status, 400);
 
-// 장식 자리: 서로 겹치지 않고, 12통까지는 좌우 차이가 둘을 넘지 않고(그 뒤는 남은 틈에 따라), 같은 씨앗이면 늘 같은 자리
-const { readFileSync } = await import("node:fs");
-const { randomSpots, areaOf } = new Function(readFileSync("public/spots.js", "utf8") + ";return { randomSpots, areaOf }")();
-for (const [v, S] of Object.entries(JSON.parse(readFileSync("public/layout.json", "utf8")).slots)) for (const [z, box, least] of [["tree", [.071, .085], 13], ["ground", v === "wide" ? [.106, .103] : [.091, .089], 4]]) for (let seed = 0; seed < 8; seed++) {
-  const area = areaOf(S, v, z), o = randomSpots(area, box, seed); assert.deepEqual(randomSpots(area, box, seed), o);
-  assert.ok(o.length >= least, `${v} ${z}: ${o.length}자리뿐`);
-  o.forEach((a, i) => { assert.ok(o.every((b, k) => k === i || Math.abs(a[0] - b[0]) >= box[0] || Math.abs(a[1] - b[1]) >= box[1]), "겹침");
-    assert.ok(i >= 12 || Math.abs(o.slice(0, i + 1).reduce((n, [x]) => n + (Math.abs(x) < .02 ? 0 : Math.sign(x)), 0)) <= 2, `${v} ${z} ${i + 1}통에서 한쪽으로 쏠림`); });
+// 장식 자리: 트리 하나에 35개, 선물까지 서로 겹치지 않고, 몇 통이 달려도 좌우 차이는 둘까지
+const { COUNT, sizeOf } = await import("./tools/spots.mjs"), { spots } = JSON.parse((await import("node:fs")).readFileSync("public/layout.json", "utf8"));
+for (const v of ["wide", "tall"]) for (const { tree, ground } of spots[v]) {
+  assert.deepEqual([tree.length, ground.length], [COUNT[v].tree, COUNT[v].ground]); assert.equal(tree.length + ground.length, 35);
+  const hang = [0, 1].map(i => Math.max(...["ball", "bulb", "star"].map(k => sizeOf(v, k)[i]))), gift = sizeOf(v, "gift");
+  const box = [...tree.map(([x, y]) => [x, y - .08 * hang[1], ...hang]), ...ground.map(([x, y]) => [x, y - .88 * gift[1], ...gift])]; // style.css의 .item 자리 잡기와 같다
+  box.forEach(([x, y, w, h], i) => box.slice(i + 1).forEach(q => assert.ok(Math.abs(x - q[0]) >= (w + q[2]) / 2 || y + h <= q[1] || q[1] + q[3] <= y, `${v} 겹침`)));
+  for (let i = 1; i <= tree.length; i++) assert.ok(Math.abs(tree.slice(0, i).reduce((n, [x]) => n + (Math.abs(x) < .02 ? 0 : Math.sign(x)), 0)) <= 2, `${v} ${i}통에서 한쪽으로 쏠림`);
 }
 
 const call = (method, who, body, id, key) => fetch(U + (id ? `?id=${id}` : ""), { method, headers: { ...(who && { "x-member": who.id }), ...(key && { "x-admin-key": key }) }, body: body && JSON.stringify(body) });

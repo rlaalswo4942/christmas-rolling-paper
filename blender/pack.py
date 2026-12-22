@@ -44,4 +44,4 @@ if __name__ == '__main__':
     if items != '-': bbox, paper = pack_items(items)
     wide, tall = (Image.open(f'{scene}/{v}.png').convert('RGB') for v in ('wide', 'tall')); w, h = tall.size; m = int(h*.6)
     for name, im in (('scene', wide), ('scene-t', tall), ('scene-m', tall.crop(((w-m)//2, 0, (w+m)//2, h)))): im.save(f'{OUT}/img/{name}.webp', quality=84, method=6)  # -m은 -t의 가운데(휴대폰)
-    json.dump({'slots': {v: json.load(open(f'{scene}/{v}.json')) for v in ('wide', 'tall')}, 'bbox': bbox, 'paper': paper}, open(OUT+'/layout.json', 'w'))
+    old.update(bbox=bbox, paper=paper); json.dump(old, open(OUT+'/layout.json', 'w'))  # 장식 크기(size)와 자리(spots)는 tools/spots.mjs 몫
