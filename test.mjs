@@ -12,6 +12,14 @@ assert.equal((await (await login("김민수", true)).json()).id, a.id);
 assert.notEqual(a.id, b.id);
 for (const bad of ["  ", "가".repeat(21), 3, undefined]) assert.equal((await login(bad, true)).status, 400);
 
+// 장식 자리: 자리를 빠뜨리지 않고, 몇 통이 달려도 좌우 차이는 하나까지
+const { readFileSync } = await import("node:fs");
+const evenOrder = new Function(readFileSync("public/spots.js", "utf8") + ";return evenOrder")();
+for (const { light, ornament, gift } of Object.values(JSON.parse(readFileSync("public/layout.json", "utf8")).slots)) for (const S of [[...light, ...ornament], gift]) {
+  const o = evenOrder(S); assert.deepEqual([...o].sort(), [...S].sort());
+  for (let i = 1; i <= o.length; i++) assert.ok(Math.abs(o.slice(0, i).reduce((n, [x]) => n + Math.sign(Math.round(x * 100)), 0)) <= 1, `${i}통에서 한쪽으로 쏠림`);
+}
+
 const call = (method, who, body, id, key) => fetch(U + (id ? `?id=${id}` : ""), { method, headers: { ...(who && { "x-member": who.id }), ...(key && { "x-admin-key": key }) }, body: body && JSON.stringify(body) });
 const list = async who => (await (await call("GET", who)).json()).letters;
 const ok = { kind: "gift", name: " 루돌프 ", message: "메리 <b>크리스마스</b>'; drop table letters;--" };

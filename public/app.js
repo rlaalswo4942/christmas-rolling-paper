@@ -1,6 +1,5 @@
 "use strict";
 const $ = s => document.querySelector(s);
-const ZONE = { gift: "gift", ball: "ornament", bulb: "light", star: "light" };
 const LABEL = { gift: "선물상자", ball: "유리구슬", bulb: "전구", star: "별" };
 // 트리 두 가지: 세로 화면은 tall, 가로 화면은 wide. index.html의 <source>와 같은 조건이어야 한다
 const TALL = matchMedia("(max-aspect-ratio: 1/1)"), VIEW = () => TALL.matches ? "tall" : "wide";
@@ -11,7 +10,7 @@ const tint = l => l.id % 3;
 const adminKey = () => new URLSearchParams(location.hash.slice(1)).get("admin"); // 관리자: 주소 끝에 #admin=암호
 
 const TEST = new URLSearchParams(location.search).has("test"), ME = TEST ? "rolling-paper-test" : "rolling-paper-me"; // 시험용: 주소 끝에 ?test
-let layout, letters = [], tree = 0, me = JSON.parse(localStorage.getItem(ME) || "null");
+let layout, order, letters = [], tree = 0, me = JSON.parse(localStorage.getItem(ME) || "null");
 
 /* ---------- 눈·반짝이·불꽃을 그리는 판 ---------- */
 function makeFx(canvas, flakes) {
@@ -77,10 +76,10 @@ const ready = new Map(); // 여는 그림을 미리 받아 둔다: 눌렀을 때
 const sheetOf = l => { const src = `img/${l.kind}${tint(l)}-open.webp`; if (!ready.has(src)) ready.set(src, Object.assign(new Image(), { src })); return ready.get(src); };
 const shown = new Map(); // 편지 id → 트리에 걸린 버튼
 function place() {
-  const n = {}, out = new Map();
+  const n = {}, out = new Map(), S = order[VIEW()];
   for (const l of letters) {
-    const z = ZONE[l.kind], i = n[z] = (n[z] ?? -1) + 1, S = layout.slots[VIEW()][z], [x, y] = S[i % S.length]; // 고루 퍼지는 차례는 scene.py가 정해 둔다
-    out.set(l.id, { tree: Math.floor(i / S.length), x, y });
+    const z = l.kind === "gift" ? "ground" : "tree", i = n[z] = (n[z] ?? -1) + 1, [x, y] = S[z][i % S[z].length]; // 선물은 바닥, 나머지는 트리 전체를 같이 쓴다
+    out.set(l.id, { tree: Math.floor(i / S[z].length), x, y });
   }
   return out;
 }
@@ -449,6 +448,7 @@ $("#back").onclick = endFinale; $("#replay").onclick = TEST ? () => { XMAS = now
 /* ---------- 시작 ---------- */
 (async () => {
   layout = await (await fetch("layout.json?v=2")).json();
+  order = Object.fromEntries(Object.entries(layout.slots).map(([v, s]) => [v, { tree: evenOrder([...s.light, ...s.ornament]), ground: evenOrder(s.gift) }]));
   count(); status();
   if (me) load(); else askName();
   tick(); setInterval(tick, 200);
