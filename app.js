@@ -2,7 +2,9 @@
 const $ = s => document.querySelector(s);
 const ZONE = { gift: "gift", ball: "ornament", bulb: "light", star: "light" };
 const LABEL = { gift: "선물상자", ball: "유리구슬", bulb: "전구", star: "별" };
-const HEIGHT = { gift: 8.8, ball: 6, bulb: 6.4, star: 5.8 }; // 배경 세로 길이의 몇 %
+// 트리 두 가지: 세로 화면은 tall, 가로 화면은 wide. index.html의 <source>와 같은 조건이어야 한다
+const TALL = matchMedia("(max-aspect-ratio: 1/1)"), VIEW = () => TALL.matches ? "tall" : "wide";
+const HEIGHT = { wide: { gift: 9, ball: 6.7, bulb: 7.2, star: 6.5 }, tall: { gift: 7.6, ball: 6.3, bulb: 6.7, star: 6.1 } }; // 배경 세로 길이의 몇 %
 const GLOW = { bulb: ["#ffb02e", "#ff4038", "#3fe07a"], star: ["#ffc23d", "#a9ccff", "#ff6a86"], gift: ["#ffb84d", "#ffb84d", "#ffb84d"], ball: ["#ffb84d", "#ffb84d", "#ffb84d"] };
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tint = l => l.id % 3;
@@ -77,10 +79,8 @@ const shown = new Map(); // 편지 id → 트리에 걸린 버튼
 function place() {
   const n = {}, out = new Map();
   for (const l of letters) {
-    const z = ZONE[l.kind], i = n[z] = (n[z] ?? -1) + 1, S = layout.slots[z], c = S.length;
-    // 한쪽부터 차지 않게 건너뛰며 채운다(간격은 자리 수와 서로소)
-    const step = c === 9 ? 4 : 8, [x, y] = S[(i % c * step + (c >> 1)) % c];
-    out.set(l.id, { tree: Math.floor(i / c), x, y });
+    const z = ZONE[l.kind], i = n[z] = (n[z] ?? -1) + 1, S = layout.slots[VIEW()][z], [x, y] = S[i % S.length]; // 고루 퍼지는 차례는 scene.py가 정해 둔다
+    out.set(l.id, { tree: Math.floor(i / S.length), x, y });
   }
   return out;
 }
@@ -101,7 +101,7 @@ function render(animate) {
       shown.set(l.id, el); $("#items").append(el);
     }
     el.setAttribute("aria-label", `${l.name}의 편지, ${LABEL[l.kind]}`);
-    Object.assign(el.style, { left: 50 + p.x * 15 / 32 * 100 + "%", top: p.y * 100 + "%", height: HEIGHT[l.kind] + "%", zIndex: Math.round(p.y * 1000) });
+    Object.assign(el.style, { left: 50 + p.x * 3 / 8 * 100 + "%", top: p.y * 100 + "%", height: HEIGHT[VIEW()][l.kind] + "%", zIndex: Math.round(p.y * 1000) });
   }
   $("#prev").hidden = tree === 0; $("#next").hidden = tree >= trees - 1;
   status();
@@ -109,16 +109,25 @@ function render(animate) {
 function appear(el) { el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 1600); }
 function status() {
   $("#status").textContent = TEST ? `시험용(저장 안 됨) · 편지 ${letters.length}통` : offline ? "연결이 끊겼어요. 곧 다시 이어 볼게요." : !loaded ? "" : letters.length ? `편지 ${letters.length}통` : "아직 편지가 없어요. 첫 편지를 달아 주세요.";
-  $("#mine").hidden = !letters.some(l => l.mine);
+  const mine = letters.filter(l => l.mine).length; $("#mine").hidden = !mine; $("#mine").textContent = `내 편지 (${mine})`;
   $("#me").hidden = !me; $("#me").textContent = me ? `${me.name} 님` : "";
 }
 const turn = d => { tree += d; render(); };
 $("#prev").onclick = () => turn(-1); $("#next").onclick = () => turn(1);
-let lastMine = -1;
-$("#mine").onclick = () => { // 누를 때마다 다음 내 편지를 흔들어 보여 준다
-  const mine = letters.filter(l => l.mine), l = mine[lastMine = (lastMine + 1) % mine.length];
-  tree = place().get(l.id).tree; render(); sparkle(l.id);
+TALL.addEventListener("change", () => layout && render());
+// 사이드바: 내가 쓴 편지만 모아 본다
+$("#mine").onclick = () => {
+  $("#mylist ul").replaceChildren(...letters.filter(l => l.mine).map(l => {
+    const li = document.createElement("li"), img = new Image(), p = document.createElement("p"), b = document.createElement("b"), bar = document.createElement("div");
+    img.src = `img/${l.kind}${tint(l)}.webp`; img.alt = LABEL[l.kind]; p.textContent = l.message; b.textContent = l.name; bar.className = "bar";
+    const button = (text, act) => { const q = document.createElement("button"); q.className = "quiet"; q.textContent = text; q.onclick = () => { $("#mylist").close(); act(); }; bar.append(q); };
+    button("트리에서 찾기", () => { tree = place().get(l.id).tree; render(); sparkle(l.id); });
+    button("고치기", () => startEdit(letters.find(q => q.id === l.id) || l));
+    li.append(img, b, p, bar); return li;
+  }));
+  $("#mylist").showModal(); $("#mylist").scrollTop = 0;
 };
+$("#mylist").onclick = e => { if (e.target.id === "mylist" || e.target.id === "mylist-close") $("#mylist").close(); }; // 바깥을 눌러도 닫힌다
 function sparkle(id) {
   const el = shown.get(id); if (!el) return;
   appear(el); el.focus({ preventScroll: true });
@@ -130,7 +139,7 @@ function sparkle(id) {
 let newName = null;
 function askName() {
   $("#gate-error").textContent = ""; $("#real").value = me?.name || ""; newName = null; $("#enter").textContent = "들어가기";
-  if ($("#open").open) $("#open").close();
+  for (const d of ["#open", "#mylist"]) if ($(d).open) $(d).close();
   if (!$("#gate").open) $("#gate").showModal();
 }
 $("#me").onclick = askName;
@@ -334,7 +343,7 @@ function tick() {
     $("#clock b").textContent = (d ? d + "일 " : "") + `${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
   }
   const big = armed && left > 0 && s <= 10 && !busy ? s : null;
-  if (big !== shownCount) { shownCount = big; if (big && $("#open").open) $("#open").close(); $("#count").innerHTML = big ? `<span>${big}</span>` : ""; }
+  if (big !== shownCount) { shownCount = big; if (big) for (const d of ["#open", "#mylist"]) if ($(d).open) $(d).close(); $("#count").innerHTML = big ? `<span>${big}</span>` : ""; }
   if (armed && left <= 0 && !busy) { armed = false; finale(); }
 }
 const FIRE = [["#ffd36b", "#fff3cf"], ["#ff5a5f", "#ffc2b8"], ["#6fe3a1", "#e2ffe9"], ["#7fb6ff", "#e8f1ff"], ["#ff8fc7", "#ffe3f2"], ["#ffae42", "#ffe2a6"]]; // img/fire0~5.webp 와 같은 차례
@@ -411,7 +420,7 @@ let dragged = false, follow = true;
 async function finale() {
   const id = ++show; FIRE.forEach((_, i) => new Image().src = `img/fire${i}.webp`);
   await load(); if (id !== show) return;
-  if ($("#open").open) $("#open").close();
+  for (const d of ["#open", "#mylist"]) if ($(d).open) $(d).close();
   document.body.classList.add("sky"); sky.replaceChildren(); $("#finale").hidden = false; wall.scrollTop = 0;
   const volley = t => { if (document.hidden || CALM) return later(() => volley(t), 1000, id); anyRocket(); if (t < 8) later(anyRocket, 180, id); later(() => volley(t + 1), t < 8 ? 420 + Math.random() * 300 : 3500 + Math.random() * 3000, id); };
   volley(0);
@@ -439,7 +448,7 @@ $("#back").onclick = endFinale; $("#replay").onclick = TEST ? () => { XMAS = now
 
 /* ---------- 시작 ---------- */
 (async () => {
-  layout = await (await fetch("layout.json")).json();
+  layout = await (await fetch("layout.json?v=2")).json();
   count(); status();
   if (me) load(); else askName();
   tick(); setInterval(tick, 200);

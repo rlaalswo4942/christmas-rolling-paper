@@ -5,7 +5,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); 
 main { position: fixed; inset: 0; overflow: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
 button { min-height: 48px; padding: 0 26px; border: 0; border-radius: 24px; background: var(--berry); color: #fff; font-weight: 700; font-size: 17px; cursor: pointer; touch-action: manipulation; }
-button:active { transform: scale(.97); }
+button:not(.item, .memo):active { scale: .97; } /* 장식과 메모는 눌러도 움직이지 않는다: 움직이면 누른 것이 빗나간다 */
 button:disabled { opacity: .6; }
 .quiet { background: rgb(16 18 40 / .62); color: var(--cream); font-weight: 500; font-size: 16px; }
 .text { min-height: 0; padding: 8px 0; border-radius: 6px; background: none; font-weight: 500; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
@@ -13,29 +13,28 @@ button:disabled { opacity: .6; }
 :focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
 .bar { display: flex; gap: 12px; justify-content: center; align-items: center; }
 
-/* 배경과 트리: 그림 비율 32:15, 세로에 맞추고 가운데를 보여 준다 */
-#world { position: absolute; left: 50%; top: 50%; aspect-ratio: 32/15; height: max(100%, calc(100vw * 15 / 32)); transform: translate(-50%, -50%); transition: transform 3.2s cubic-bezier(.6, 0, .2, 1); }
+/* 배경과 트리: 그림 비율 8:3, 세로에 맞추고 가운데를 보여 준다 */
+#world { position: absolute; left: 50%; top: 50%; aspect-ratio: 8/3; height: max(100%, calc(100vw * 3 / 8)); transform: translate(-50%, -50%); transition: transform 3.2s cubic-bezier(.6, 0, .2, 1); }
 #world img { position: absolute; height: 100%; left: 50%; transform: translateX(-50%); }
 #world::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 100%; background:
   radial-gradient(1.5px 1.5px at 20px 30px, #fff9, #0000), radial-gradient(1px 1px at 90px 110px, #fff8, #0000), radial-gradient(1.5px 1.5px at 150px 60px, #fffb, #0000), radial-gradient(1px 1px at 60px 170px, #fff7, #0000),
   linear-gradient(#070a1c, var(--sky)); background-size: 180px 200px, 180px 200px, 210px 190px, 170px 230px, 100% 100%; }
-.sky #world { transform: translate(-50%, 44%); } /* 트리 꼭대기까지 화면 밖으로 */
+.sky #world { transform: translate(-50%, 49%); } /* 트리 꼭대기까지 화면 밖으로 */
 .sky header, .sky main > footer, body:has(#open[open]) main > footer, body:has(#open[open]) #back { opacity: 0; visibility: hidden; }
 header, main > footer { transition: opacity .6s, visibility .6s; }
 
 .item { position: absolute; min-height: 0; padding: 0; background: none; border-radius: 12px; transform: translate(-50%, -8%); }
 .item::after { content: ""; position: absolute; inset: -5px; }
+.item::before { pointer-events: none; } /* 빛과 그림자는 눌리지 않는다: 옆 편지를 가리지 않게 */
 #world .item img { position: relative; left: 0; display: block; height: 100%; width: 100%; transform: none; transform-origin: 50% 4%; }
 .item.gift { transform: translate(-50%, -88%); }
 .item.gift::before { content: ""; position: absolute; left: -6%; right: -14%; bottom: -3%; height: 26%; border-radius: 50%; background: radial-gradient(closest-side, rgb(14 14 40 / .55), #0000); }
 .item.away { visibility: hidden; }
-@media (hover: hover) { .item:not(.gift):hover img { animation: sway .9s ease-in-out; } .item.gift:hover img { animation: hop .5s; } }
+@media (hover: hover) { .item:hover img { filter: brightness(1.18); } }
 .item.bulb::before, .item.star::before { content: ""; position: absolute; left: 50%; top: 58%; width: 2.6em; height: 2.6em; font-size: 4.2vh; margin: -1.3em; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 62%, #0000), color-mix(in srgb, var(--glow) 18%, #0000) 50%, #0000); animation: glow 3.4s ease-in-out infinite alternate; animation-delay: var(--d); }
 .item.new.gift img { animation: drop 1s cubic-bezier(.5, 0, .9, .6); }
 .item.new.ball img { animation: hang 1.5s ease-out; }
 .item.new.bulb img, .item.new.star img { animation: flick 1.4s linear; }
-@keyframes sway { 25% { rotate: 9deg; } 60% { rotate: -6deg; } }
-@keyframes hop { 40% { translate: 0 -10%; rotate: -3deg; } }
 @keyframes glow { from { opacity: .55; } to { opacity: 1; } }
 @keyframes drop { 0% { translate: 0 -70vh; rotate: -14deg; } 60% { translate: 0 0; rotate: 0deg; animation-timing-function: ease-out; } 78% { translate: 0 -16%; rotate: 3deg; animation-timing-function: ease-in; } 100% { translate: 0 0; } }
 @keyframes hang { 0% { scale: 0; rotate: -60deg; } 30% { scale: 1.15; rotate: 28deg; } 50% { scale: 1; rotate: -18deg; } 70% { rotate: 10deg; } 86% { rotate: -5deg; } }
@@ -47,7 +46,8 @@ header button { pointer-events: auto; }
 h1 { margin: 0; font-size: clamp(25px, 3.6vw, 50px); line-height: 1.16; font-weight: 700; text-shadow: 0 2px 14px rgb(10 10 30 / .6); }
 #clock small { display: block; font-size: 14px; }
 #clock b { font-size: clamp(19px, 2vw, 28px); line-height: 1.25; font-variant-numeric: tabular-nums; white-space: pre-line; display: block; }
-main > footer { position: absolute; inset: auto 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; }
+main > footer { position: absolute; inset: auto 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; pointer-events: none; }
+main > footer button { pointer-events: auto; }
 .side { text-align: right; max-width: 41%; text-shadow: 0 1px 10px rgb(10 10 30 / .8); }
 #replay { white-space: nowrap; }
 #status { margin: 2px 0 0; font-size: 15px; line-height: 1.4; }
@@ -97,6 +97,20 @@ textarea { font: 400 25px/1.25 "Nanum Pen Script", Hahmlet, cursive; resize: non
 ::placeholder { color: #80684f; }
 form .error { margin: 0; color: #a3121f; font-size: 15px; } form .error:empty { display: none; }
 #write .quiet { background: #ead6b3; color: var(--ink); }
+
+/* 내가 쓴 편지 사이드바 */
+#mylist { width: min(420px, 88vw); height: 100dvh; max-width: none; max-height: none; margin: 0 0 0 auto; border-radius: 22px 0 0 22px; background: var(--cream); color-scheme: light; overflow-y: auto; }
+#mylist[open] { animation: drawer .35s cubic-bezier(.2, .8, .3, 1); }
+#mylist > div { padding: 0 22px max(24px, env(safe-area-inset-bottom)); }
+#mylist header { position: sticky; inset: 0 0 auto; padding: max(16px, env(safe-area-inset-top)) 0 14px; align-items: center; background: var(--cream); }
+#mylist h2 { margin: 0; font-size: 25px; line-height: 1.2; }
+#mylist ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+#mylist li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 16px; border-radius: 14px; background: #fffdf7; }
+#mylist li img { height: 40px; justify-self: center; }
+#mylist li b { overflow-wrap: anywhere; }
+#mylist li p { grid-column: 1 / -1; margin: 0; font: 400 24px/1.3 "Nanum Pen Script", Hahmlet, cursive; white-space: pre-wrap; overflow-wrap: anywhere; }
+#mylist li .bar { grid-column: 1 / -1; justify-content: flex-start; }
+#mylist .quiet { padding: 0 18px; background: #ead6b3; color: var(--ink); }
 
 #open { width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; background: rgb(9 10 28 / .74); transition: background .5s; }
 #open.dark { background: rgb(3 3 8 / .95); }
